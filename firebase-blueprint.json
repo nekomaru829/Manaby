@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user study profile, point balance, streak, and alert settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display nickname shown in study rooms." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily target study minutes (10-600)." },
+        "totalStudyMinutes": { "type": "integer", "description": "Cumulative study minutes." },
+        "points": { "type": "integer", "description": "Study points usable in learning mini-game." },
+        "streakDays": { "type": "integer", "description": "Consecutive days studied." },
+        "highScore": { "type": "integer", "description": "Best score in flashcard speed game." },
+        "alertSoundEnabled": { "type": "boolean", "description": "Play notification sound after study." },
+        "alertVibrateEnabled": { "type": "boolean", "description": "Vibrate on checklist reminder." },
+        "reminderHour": { "type": "integer", "description": "Evening reminder hour (0-23)." },
+        "reminderMinute": { "type": "integer", "description": "Evening reminder minute (0-59)." },
+        "lastStudyDate": { "type": "string", "description": "YYYY-MM-DD of most recent study session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "dailyGoalMinutes",
+        "totalStudyMinutes",
+        "points",
+        "streakDays",
+        "highScore",
+        "alertSoundEnabled",
+        "alertVibrateEnabled",
+        "reminderHour",
+        "reminderMinute",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Completed study session record.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "description": "School subject label." },
+        "durationMinutes": { "type": "integer", "description": "Minutes studied (1-720)." },
+        "earnedPoints": { "type": "integer", "description": "Points awarded (0-1000)." },
+        "note": { "type": "string", "description": "Optional short study note." },
+        "dateKey": { "type": "string", "description": "Local date string YYYY-MM-DD." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["subject", "durationMinutes", "earnedPoints", "dateKey", "createdAt"]
+    },
+    "ReviewItem": {
+      "title": "ReviewItem",
+      "description": "Review question generated from notebook photo or saved from Hint AI.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "description": "Subject name." },
+        "question": { "type": "string", "description": "Question prompt text." },
+        "choices": { "type": "array", "description": "Optional multiple-choice options (0-6 items)." },
+        "answerIndex": { "type": "integer", "description": "Correct option index (-1 for free-form)." },
+        "explanation": { "type": "string", "description": "Explanation shown after attempting." },
+        "mistakePoint": { "type": "string", "description": "AI summary of common mistakes." },
+        "hint": { "type": "string", "description": "Just-right hint without giving away the answer." },
+        "status": { "type": "string", "enum": ["NEEDS_REVIEW", "MASTERED"], "description": "Mastery status." },
+        "wrongCount": { "type": "integer", "description": "Times answered incorrectly." },
+        "correctCount": { "type": "integer", "description": "Times answered correctly." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "subject",
+        "question",
+        "choices",
+        "answerIndex",
+        "explanation",
+        "mistakePoint",
+        "hint",
+        "status",
+        "wrongCount",
+        "correctCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "Tomorrow's school belongings checklist item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Item name." },
+        "category": { "type": "string", "description": "Item category label." },
+        "checked": { "type": "boolean", "description": "Whether packed for tomorrow." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["title", "category", "checked", "createdAt", "updatedAt"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Daily study diary and tomorrow's goal minutes.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "Local date string YYYY-MM-DD." },
+        "content": { "type": "string", "description": "Reflection diary text." },
+        "tomorrowGoalMinutes": { "type": "integer", "description": "Target minutes for tomorrow." },
+        "mood": { "type": "string", "enum": ["GREAT", "GOOD", "OKAY", "TIRED"], "description": "Study mood." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["dateKey", "content", "tomorrowGoalMinutes", "mood", "createdAt", "updatedAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Friend study-time battle room joined via room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Invite room code matching doc ID." },
+        "roomName": { "type": "string", "description": "Room title." },
+        "hostUid": { "type": "string", "description": "Room creator UID." },
+        "memberUids": { "type": "array", "description": "Joined member UIDs (max 20)." },
+        "memberScores": { "type": "object", "description": "Map of UID to displayName/todayMinutes/weeklyMinutes/totalMinutes/points." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["roomCode", "roomName", "hostUid", "memberUids", "memberScores", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Owner-only user study profile and preferences."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": "StudySession",
+      "description": "Owner-only completed study session logs."
+    },
+    "/users/{userId}/reviewItems/{itemId}": {
+      "schema": "ReviewItem",
+      "description": "Owner-only review questions and mistake notes."
+    },
+    "/users/{userId}/checklistItems/{itemId}": {
+      "schema": "ChecklistItem",
+      "description": "Owner-only tomorrow's belongings checklist."
+    },
+    "/users/{userId}/diaries/{diaryId}": {
+      "schema": "DiaryEntry",
+      "description": "Owner-only daily study reflections and tomorrow goals."
+    },
+    "/studyRooms/{roomId}": {
+      "schema": "StudyRoom",
+      "description": "Shared friend study-time battle rooms gated by room code and membership."
+    }
+  }
+}

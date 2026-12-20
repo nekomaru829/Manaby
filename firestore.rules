@@ -1,0 +1,286 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPastOrNowTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Schema Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 10 && data.dailyGoalMinutes <= 600 &&
+        data.totalStudyMinutes is int && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000 &&
+        data.points is int && data.points >= 0 && data.points <= 1000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.highScore is int && data.highScore >= 0 && data.highScore <= 100000 &&
+        data.alertSoundEnabled is bool &&
+        data.alertVibrateEnabled is bool &&
+        data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+        data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59 &&
+        (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 20)) &&
+        isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidStudySession(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 20 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 720 &&
+        data.earnedPoints is int && data.earnedPoints >= 0 && data.earnedPoints <= 1000 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 12 &&
+        isValidPastOrNowTimestamp(data.createdAt);
+    }
+
+    function isValidReviewItem(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 20 &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 500 &&
+        data.choices is list && data.choices.size() <= 6 &&
+        (data.choices.size() == 0 || data.choices[0] is string) &&
+        data.answerIndex is int && data.answerIndex >= -1 && data.answerIndex <= 5 &&
+        data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 800 &&
+        data.mistakePoint is string && data.mistakePoint.size() <= 400 &&
+        data.hint is string && data.hint.size() <= 400 &&
+        data.status in ['NEEDS_REVIEW', 'MASTERED'] &&
+        data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 1000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 1000 &&
+        isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidChecklistItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 20 &&
+        data.checked is bool &&
+        isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidDiaryEntry(data) {
+      return data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 12 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+        data.tomorrowGoalMinutes is int && data.tomorrowGoalMinutes >= 10 && data.tomorrowGoalMinutes <= 600 &&
+        data.mood in ['GREAT', 'GOOD', 'OKAY', 'TIRED'] &&
+        isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomScoreEntry(entry) {
+      return entry is map &&
+        entry.keys().hasAll(['displayName', 'todayMinutes', 'weeklyMinutes', 'totalMinutes', 'points', 'lastDateKey']) &&
+        entry.keys().hasOnly(['displayName', 'todayMinutes', 'weeklyMinutes', 'totalMinutes', 'points', 'lastDateKey']) &&
+        entry.displayName is string && entry.displayName.size() >= 1 && entry.displayName.size() <= 40 &&
+        entry.todayMinutes is int && entry.todayMinutes >= 0 && entry.todayMinutes <= 1440 &&
+        entry.weeklyMinutes is int && entry.weeklyMinutes >= 0 && entry.weeklyMinutes <= 10080 &&
+        entry.totalMinutes is int && entry.totalMinutes >= 0 && entry.totalMinutes <= 1000000 &&
+        entry.points is int && entry.points >= 0 && entry.points <= 1000000 &&
+        entry.lastDateKey is string && entry.lastDateKey.size() <= 12;
+    }
+
+    function isValidStudyRoom(data, roomId) {
+      return data.roomCode == roomId &&
+        data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+        data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 40 &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+        data.memberUids[0] is string &&
+        data.memberScores is map && data.memberScores.size() >= 1 && data.memberScores.size() <= 20 &&
+        isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profile (strictly private to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'dailyGoalMinutes', 'totalStudyMinutes',
+          'points', 'streakDays', 'highScore', 'alertSoundEnabled',
+          'alertVibrateEnabled', 'reminderHour', 'reminderMinute',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'dailyGoalMinutes', 'totalStudyMinutes',
+          'points', 'streakDays', 'highScore', 'alertSoundEnabled',
+          'alertVibrateEnabled', 'reminderHour', 'reminderMinute',
+          'lastStudyDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'dailyGoalMinutes', 'totalStudyMinutes',
+          'points', 'streakDays', 'highScore', 'alertSoundEnabled',
+          'alertVibrateEnabled', 'reminderHour', 'reminderMinute',
+          'lastStudyDate', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Study Sessions (owner-only subcollection)
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll(['subject', 'durationMinutes', 'earnedPoints', 'dateKey', 'createdAt']) &&
+          incoming().keys().hasOnly(['subject', 'durationMinutes', 'earnedPoints', 'note', 'dateKey', 'createdAt']) &&
+          isValidStudySession(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // 3. Review Items (owner-only subcollection)
+      match /reviewItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(itemId) &&
+          incoming().keys().hasAll([
+            'subject', 'question', 'choices', 'answerIndex', 'explanation',
+            'mistakePoint', 'hint', 'status', 'wrongCount', 'correctCount',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'subject', 'question', 'choices', 'answerIndex', 'explanation',
+            'mistakePoint', 'hint', 'status', 'wrongCount', 'correctCount',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidReviewItem(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(itemId) &&
+          isValidReviewItem(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subject', 'question', 'choices', 'answerIndex', 'explanation',
+            'mistakePoint', 'hint', 'status', 'wrongCount', 'correctCount',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // 4. Tomorrow's Belongings Checklist (owner-only subcollection)
+      match /checklistItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(itemId) &&
+          incoming().keys().hasAll(['title', 'category', 'checked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'category', 'checked', 'createdAt', 'updatedAt']) &&
+          isValidChecklistItem(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(itemId) &&
+          isValidChecklistItem(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'checked', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // 5. Daily Study Diary & Tomorrow Goal (owner-only subcollection)
+      match /diaries/{diaryId} {
+        allow get: if isOwner(userId) && isValidId(diaryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(diaryId) &&
+          incoming().keys().hasAll(['dateKey', 'content', 'tomorrowGoalMinutes', 'mood', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['dateKey', 'content', 'tomorrowGoalMinutes', 'mood', 'createdAt', 'updatedAt']) &&
+          isValidDiaryEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(diaryId) &&
+          isValidDiaryEntry(incoming()) &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['content', 'tomorrowGoalMinutes', 'mood', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(diaryId);
+      }
+    }
+
+    // 6. Shared Friend Study-Battle Rooms (code-gated lookup, member-scoped list)
+    match /studyRooms/{roomId} {
+      // Exact room-code lookup allowed for signed-in users joining via invite code; contains no PII
+      allow get: if isSignedIn() && isValidId(roomId);
+      // List queries must explicitly filter with whereArrayContains("memberUids", uid)
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(roomId) &&
+        incoming().keys().hasAll(['roomCode', 'roomName', 'hostUid', 'memberUids', 'memberScores', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['roomCode', 'roomName', 'hostUid', 'memberUids', 'memberScores', 'createdAt', 'updatedAt']) &&
+        isValidStudyRoom(incoming(), roomId) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().memberUids == [request.auth.uid] &&
+        incoming().memberScores.keys().hasOnly([request.auth.uid]) &&
+        isValidRoomScoreEntry(incoming().memberScores[request.auth.uid]);
+
+      allow update: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidStudyRoom(incoming(), roomId) &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: New friend joining with room code can only append self & own score entry
+          (!(request.auth.uid in existing().memberUids) &&
+            existing().memberUids.size() < 20 &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberScores', 'updatedAt']) &&
+            incoming().memberScores.diff(existing().memberScores).affectedKeys().hasOnly([request.auth.uid]) &&
+            isValidRoomScoreEntry(incoming().memberScores[request.auth.uid])) ||
+          // Action 2: Existing member updating only their own study score entry
+          ((request.auth.uid in existing().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberScores', 'updatedAt']) &&
+            incoming().memberScores.diff(existing().memberScores).affectedKeys().hasOnly([request.auth.uid]) &&
+            isValidRoomScoreEntry(incoming().memberScores[request.auth.uid]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostUid == request.auth.uid;
+    }
+  }
+}

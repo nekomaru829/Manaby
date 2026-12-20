@@ -1,0 +1,6 @@
+{
+  "name": "マナビィ",
+  "description": "「学び」の相棒AIアプリ — 教えすぎないヒントAI、ノート撮影からの復習問題作成、友達との勉強時間バトル＆ゲーム、勉強後の持ち物チェック通知。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

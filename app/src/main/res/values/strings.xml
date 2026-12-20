@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">マナビィ</string>
+    <string name="app_tagline">「学び」の相棒 AIアプリ</string>
+    <string name="nav_home">ホーム</string>
+    <string name="nav_buddy">ヒントAI</string>
+    <string name="nav_review">ノート復習</string>
+    <string name="nav_battle">バトル</string>
+    <string name="nav_pack">持ち物</string>
+    <string name="sign_in_google">Googleでログインしてはじめる</string>
+    <string name="auth_subtitle">教えすぎないヒントAI・ノート復習・友達との勉強バトル・明日の持ち物通知をひとつに。</string>
+    <string name="notification_channel_id">manaby_study_alerts</string>
+    <string name="notification_channel_name">勉強後＆持ち物チェック通知</string>
+    <string name="notification_channel_desc">勉強終了時の持ち物確認と振り返りを音・バイブでお知らせします。</string>
+    <string name="cd_mascot">マナビィのロボットマスコット</string>
+    <string name="cd_study_hero">勉強机とマナビィのイラスト</string>
+    <string name="cd_sign_out">ログアウト</string>
+</resources>
