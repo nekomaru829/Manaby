@@ -1,17 +1,24 @@
 <resources>
-    <string name="app_name">マナビィ</string>
-    <string name="app_tagline">「学び」の相棒 AIアプリ</string>
+    <string name="app_name">Manaby</string>
+    <string name="app_tagline">シンプルな勉強タイマーとManaby AI</string>
     <string name="nav_home">ホーム</string>
+    <string name="nav_timer">タイマー</string>
+    <string name="nav_ai">Manaby AI</string>
+    <string name="nav_together">みんなで</string>
+    <string name="nav_records">きろく</string>
     <string name="nav_buddy">ヒントAI</string>
     <string name="nav_review">ノート復習</string>
     <string name="nav_battle">バトル</string>
     <string name="nav_pack">持ち物</string>
     <string name="sign_in_google">Googleでログインしてはじめる</string>
-    <string name="auth_subtitle">教えすぎないヒントAI・ノート復習・友達との勉強バトル・明日の持ち物通知をひとつに。</string>
+    <string name="auth_subtitle">勉強タイマーと毎日の記録、ちょうどいいヒントAI。</string>
     <string name="notification_channel_id">manaby_study_alerts</string>
-    <string name="notification_channel_name">勉強後＆持ち物チェック通知</string>
-    <string name="notification_channel_desc">勉強終了時の持ち物確認と振り返りを音・バイブでお知らせします。</string>
-    <string name="cd_mascot">マナビィのロボットマスコット</string>
-    <string name="cd_study_hero">勉強机とマナビィのイラスト</string>
+    <string name="notification_channel_name">勉強リマインダー</string>
+    <string name="notification_channel_desc">毎日の学習をお知らせします。</string>
+    <string name="cd_mascot">Manaby AIキャラクター</string>
+    <string name="cd_study_hero">勉強イラスト</string>
     <string name="cd_sign_out">ログアウト</string>
+    <string name="nav_profile">プロフィール</string>
+    <string name="widget_study_stats_label">Manaby 学習＆連続記録</string>
+    <string name="widget_study_stats_desc">今日の勉強時間・目標達成率・連続記録日数をホーム画面で確認できます。</string>
 </resources>

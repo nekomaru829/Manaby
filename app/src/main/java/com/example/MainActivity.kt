@@ -5,29 +5,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Backpack
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Backpack
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -37,13 +35,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,22 +53,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.LocalManabyStore
 import com.example.data.ManabyAiRepository
-import com.example.data.ManabyRepository
-import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
-import com.example.ui.screens.AuthScreen
-import com.example.ui.screens.BattleScreen
-import com.example.ui.screens.BuddyScreen
-import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.PackScreen
-import com.example.ui.screens.ReviewScreen
+import com.example.ui.components.FloatingPillNavBar
+import com.example.ui.components.PostStudyComparisonDialog
+import com.example.ui.components.SimpleNavDestination
+import com.example.ui.screens.FocusTimerScreen
+import com.example.ui.screens.ManabyAiScreen
+import com.example.ui.screens.RecordsScreen
+import com.example.ui.screens.SettingsSheet
+import com.example.ui.screens.SubjectsSheet
+import com.example.ui.screens.TogetherScreen
+import com.example.ui.screens.TransferCodeScreen
 import com.example.ui.theme.ManabyTheme
+import com.example.util.AppAccentColor
+import com.example.util.AppThemeMode
 import com.example.util.ManabyNotificationHelper
-import com.example.viewmodel.ManabyViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.util.PrepReminderScheduler
+import com.example.util.ThemePreferences
+import com.example.util.resolveDarkTheme
+import com.example.viewmodel.SimpleManabyViewModel
+import com.example.widget.StudyWidgetStore
 
 enum class ManabyTab(
     val labelRes: Int,
@@ -75,77 +82,112 @@ enum class ManabyTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    HOME(R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-    BUDDY(R.string.nav_buddy, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_buddy"),
-    REVIEW(R.string.nav_review, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook, "nav_review"),
-    BATTLE(R.string.nav_battle, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents, "nav_battle"),
-    PACK(R.string.nav_pack, Icons.Rounded.Backpack, Icons.Outlined.Backpack, "nav_pack")
+    TIMER(R.string.nav_timer, Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_timer"),
+    AI(R.string.nav_ai, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai"),
+    TOGETHER(R.string.nav_together, Icons.Rounded.Groups, Icons.Outlined.Groups, "nav_together"),
+    RECORDS(R.string.nav_records, Icons.Rounded.BarChart, Icons.Outlined.BarChart, "nav_records")
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1: Configure Firebase App Check with launch intent before UI or ViewModels
+        // App Check is needed for Firebase AI Logic (no Google Sign-In required)
         configureAppCheck(this, intent)
-
-        // STEP 2: Create notification channel for post-study belongings reminders
         ManabyNotificationHelper.ensureChannel(this)
 
         enableEdgeToEdge()
         setContent {
-            ManabyTheme {
-                AppNavigation()
+            var themeMode by remember {
+                mutableStateOf(ThemePreferences.loadThemeMode(this@MainActivity))
+            }
+            var accentColor by remember {
+                mutableStateOf(ThemePreferences.loadAccentColor(this@MainActivity))
+            }
+            val darkTheme = resolveDarkTheme(themeMode)
+
+            ManabyTheme(darkTheme = darkTheme, accentColor = accentColor) {
+                ManabyMainApp(
+                    themeMode = themeMode,
+                    accentColor = accentColor,
+                    onChangeThemeMode = { newMode ->
+                        themeMode = newMode
+                        ThemePreferences.saveThemeMode(this@MainActivity, newMode)
+                    },
+                    onChangeAccentColor = { newAccent ->
+                        accentColor = newAccent
+                        ThemePreferences.saveAccentColor(this@MainActivity, newAccent)
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-fun AppNavigation() {
-    val auth = remember { Firebase.auth }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
-
-    if (user == null) {
-        AuthScreen(onAuthSuccess = {})
-    } else {
-        key(user.uid) {
-            ManabyMainScaffold(
-                currentUserId = user.uid,
-                defaultDisplayName = user.displayName.orEmpty().ifBlank { "まなび生" }
-            )
-        }
-    }
-}
-
-@Composable
-private fun ManabyMainScaffold(
-    currentUserId: String,
-    defaultDisplayName: String
+private fun ManabyMainApp(
+    themeMode: AppThemeMode,
+    accentColor: AppAccentColor,
+    onChangeThemeMode: (AppThemeMode) -> Unit,
+    onChangeAccentColor: (AppAccentColor) -> Unit
 ) {
-    val viewModel: ManabyViewModel = viewModel(
-        key = currentUserId,
+    val context = LocalContext.current
+    val viewModel: SimpleManabyViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                ManabyViewModel(
-                    repository = ManabyRepository(db),
-                    aiRepository = ManabyAiRepository(),
-                    currentUserId = currentUserId,
-                    defaultDisplayName = defaultDisplayName
+                SimpleManabyViewModel(
+                    store = LocalManabyStore(app),
+                    aiRepository = ManabyAiRepository()
                 )
             }
         }
     )
 
-    var selectedTab by rememberSaveable { mutableStateOf(ManabyTab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(ManabyTab.TIMER) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showSubjectsSheet by rememberSaveable { mutableStateOf(false) }
+    var showTransferCode by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    val todayKey by viewModel.todayKey.collectAsStateWithLifecycle()
+    val todayMinutes = remember(state.sessions, todayKey) {
+        state.sessions.filter { it.dateKey == todayKey }.sumOf { it.durationMinutes }.toLong()
+    }
+
+    LaunchedEffect(
+        state.prepReminderEnabled,
+        state.prepReminderHour,
+        state.prepReminderMinute
+    ) {
+        PrepReminderScheduler.scheduleOrCancel(
+            context = context,
+            enabled = state.prepReminderEnabled,
+            hour = state.prepReminderHour,
+            minute = state.prepReminderMinute
+        )
+    }
+
+    LaunchedEffect(
+        state.displayName,
+        state.dailyGoalMinutes,
+        state.streakDays,
+        state.totalStudyMinutes,
+        todayMinutes
+    ) {
+        StudyWidgetStore.saveAndRefresh(
+            context = context,
+            todayMinutes = todayMinutes,
+            goalMinutes = state.dailyGoalMinutes.toLong(),
+            streakDays = state.streakDays.toLong(),
+            totalMinutes = state.totalStudyMinutes.toLong(),
+            displayName = state.displayName
+        )
+    }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
@@ -155,8 +197,30 @@ private fun ManabyMainScaffold(
         }
     }
 
-    if (selectedTab != ManabyTab.HOME) {
-        BackHandler { selectedTab = ManabyTab.HOME }
+    if (!showTransferCode && selectedTab != ManabyTab.TIMER) {
+        BackHandler { selectedTab = ManabyTab.TIMER }
+    }
+
+    val navLabels = ManabyTab.entries.map { stringResource(it.labelRes) }
+    val navDestinations = ManabyTab.entries.mapIndexed { idx, tab ->
+        SimpleNavDestination(
+            label = navLabels[idx],
+            selectedIcon = tab.selectedIcon,
+            unselectedIcon = tab.unselectedIcon,
+            testTag = tab.testTag
+        )
+    }
+
+    val density = LocalDensity.current
+    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
+    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+    val nonImeInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+
+    val openNormalSettings = {
+        showSettings = true
+    }
+    val openSubjectSettings = {
+        showSubjectsSheet = true
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -165,7 +229,7 @@ private fun ManabyMainScaffold(
         if (useRail) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                contentWindowInsets = WindowInsets.safeDrawing
+                contentWindowInsets = nonImeInsets
             ) { innerPadding ->
                 Row(
                     modifier = Modifier
@@ -174,11 +238,14 @@ private fun ManabyMainScaffold(
                 ) {
                     NavigationRail {
                         ManabyTab.entries.forEach { tab ->
-                            val isSelected = tab == selectedTab
+                            val isSelected = !showTransferCode && tab == selectedTab
                             val label = stringResource(tab.labelRes)
                             NavigationRailItem(
                                 selected = isSelected,
-                                onClick = { selectedTab = tab },
+                                onClick = {
+                                    showTransferCode = false
+                                    selectedTab = tab
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
@@ -191,10 +258,14 @@ private fun ManabyMainScaffold(
                         }
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        ManabyTabContent(
+                        ManabyBodyContent(
+                            showTransferCode = showTransferCode,
                             selectedTab = selectedTab,
                             viewModel = viewModel,
-                            onSelectTab = { selectedTab = it }
+                            reservedBottomPx = navBarBottomPx,
+                            onOpenSettings = openNormalSettings,
+                            onOpenSubjectSettings = openSubjectSettings,
+                            onCloseTransferCode = { showTransferCode = false }
                         )
                     }
                 }
@@ -202,27 +273,15 @@ private fun ManabyMainScaffold(
         } else {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                contentWindowInsets = WindowInsets.safeDrawing,
+                contentWindowInsets = nonImeInsets,
                 bottomBar = {
-                    NavigationBar(
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
-                        ManabyTab.entries.forEach { tab ->
-                            val isSelected = tab == selectedTab
-                            val label = stringResource(tab.labelRes)
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { selectedTab = tab },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = label
-                                    )
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
-                        }
+                    if (!showTransferCode) {
+                        FloatingPillNavBar(
+                            items = navDestinations,
+                            selectedIndex = selectedTab.ordinal,
+                            onSelect = { idx -> selectedTab = ManabyTab.entries[idx] },
+                            modifier = Modifier.onSizeChanged { bottomBarHeightPx = it.height }
+                        )
                     }
                 }
             ) { innerPadding ->
@@ -231,33 +290,90 @@ private fun ManabyMainScaffold(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    ManabyTabContent(
+                    ManabyBodyContent(
+                        showTransferCode = showTransferCode,
                         selectedTab = selectedTab,
                         viewModel = viewModel,
-                        onSelectTab = { selectedTab = it }
+                        reservedBottomPx = if (bottomBarHeightPx > 0) bottomBarHeightPx else navBarBottomPx,
+                        onOpenSettings = openNormalSettings,
+                        onOpenSubjectSettings = openSubjectSettings,
+                        onCloseTransferCode = { showTransferCode = false }
                     )
                 }
             }
         }
     }
+
+    if (showSettings) {
+        SettingsSheet(
+            viewModel = viewModel,
+            themeMode = themeMode,
+            accentColor = accentColor,
+            onChangeThemeMode = onChangeThemeMode,
+            onChangeAccentColor = onChangeAccentColor,
+            onOpenTransferCode = { showTransferCode = true },
+            onDismiss = { showSettings = false }
+        )
+    }
+
+    if (showSubjectsSheet) {
+        SubjectsSheet(
+            viewModel = viewModel,
+            onDismiss = { showSubjectsSheet = false }
+        )
+    }
+
+    val postStudyMinutes by viewModel.postStudyMinutes.collectAsStateWithLifecycle()
+    val finishedMins = postStudyMinutes
+    if (finishedMins != null) {
+        PostStudyComparisonDialog(
+            recordedMinutes = finishedMins,
+            myNickname = state.displayName,
+            myTodayMinutes = viewModel.todayMinutes(todayKey),
+            myWeeklyMinutes = viewModel.weeklyMinutes(todayKey),
+            friends = state.friends,
+            shareCode = viewModel.myFriendShareCode(),
+            onDismiss = { viewModel.dismissPostStudyComparison() }
+        )
+    }
 }
 
 @Composable
-private fun ManabyTabContent(
+private fun ManabyBodyContent(
+    showTransferCode: Boolean,
     selectedTab: ManabyTab,
-    viewModel: ManabyViewModel,
-    onSelectTab: (ManabyTab) -> Unit
+    viewModel: SimpleManabyViewModel,
+    reservedBottomPx: Int,
+    onOpenSettings: () -> Unit,
+    onOpenSubjectSettings: () -> Unit,
+    onCloseTransferCode: () -> Unit
 ) {
-    when (selectedTab) {
-        ManabyTab.HOME -> HomeScreen(
+    if (showTransferCode) {
+        TransferCodeScreen(
             viewModel = viewModel,
-            onNavigateToBuddy = { onSelectTab(ManabyTab.BUDDY) },
-            onNavigateToReview = { onSelectTab(ManabyTab.REVIEW) },
-            onNavigateToPack = { onSelectTab(ManabyTab.PACK) }
+            onBack = onCloseTransferCode
         )
-        ManabyTab.BUDDY -> BuddyScreen(viewModel = viewModel)
-        ManabyTab.REVIEW -> ReviewScreen(viewModel = viewModel)
-        ManabyTab.BATTLE -> BattleScreen(viewModel = viewModel)
-        ManabyTab.PACK -> PackScreen(viewModel = viewModel)
+    } else {
+        Crossfade(targetState = selectedTab, label = "manaby_tab_fade") { tab ->
+            when (tab) {
+                ManabyTab.TIMER -> FocusTimerScreen(
+                    viewModel = viewModel,
+                    onOpenSettings = onOpenSettings,
+                    onOpenSubjectSettings = onOpenSubjectSettings
+                )
+                ManabyTab.AI -> ManabyAiScreen(
+                    viewModel = viewModel,
+                    reservedBottomPx = reservedBottomPx
+                )
+                ManabyTab.TOGETHER -> TogetherScreen(
+                    viewModel = viewModel,
+                    onOpenSettings = onOpenSettings
+                )
+                ManabyTab.RECORDS -> RecordsScreen(
+                    viewModel = viewModel,
+                    onOpenSettings = onOpenSettings
+                )
+            }
+        }
     }
 }

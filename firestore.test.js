@@ -264,3 +264,95 @@ test("StudyRooms: create, code lookup, friend join, self-only score update, and 
   await assertFails(bobDb.collection("studyRooms").doc("AB12CD").delete());
   await assertSucceeds(aliceDb.collection("studyRooms").doc("AB12CD").delete());
 });
+
+test("PublicProfiles, customization fields, and Follow/Follower zero-trust isolation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB).firestore();
+  const eveDb = testEnv.authenticatedContext(EVE).firestore();
+  const past = new Date(Date.now() - 5000);
+
+  // UserProfile customization update succeeds
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE).set(validProfile(ALICE, past)));
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE).update({
+      friendCode: "MNB4K2",
+      bio: "毎日コツコツ数学を頑張る！",
+      equippedSkin: "skin_mint",
+      equippedBg: "bg_sky",
+      equippedEmote: "emote_fire",
+      equippedAnim: "anim_float",
+      ownedItems: ["skin_cobalt", "skin_mint", "bg_desk", "bg_sky", "emote_hi", "emote_fire", "anim_none", "anim_float"],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // PublicProfile create by owner
+  await assertSucceeds(
+    aliceDb.collection("publicProfiles").doc(ALICE).set({
+      userId: ALICE,
+      friendCode: "MNB4K2",
+      displayName: "ハルト",
+      bio: "毎日コツコツ数学を頑張る！",
+      equippedSkin: "skin_mint",
+      equippedBg: "bg_sky",
+      equippedEmote: "emote_fire",
+      equippedAnim: "anim_float",
+      todayMinutes: 40,
+      totalMinutes: 300,
+      streakDays: 5,
+      highScore: 600,
+      updatedAt: past,
+    })
+  );
+
+  // Bob can read Alice's publicProfile & capped list, but cannot tamper or run uncapped list
+  await assertSucceeds(bobDb.collection("publicProfiles").doc(ALICE).get());
+  await assertSucceeds(bobDb.collection("publicProfiles").where("friendCode", "==", "MNB4K2").limit(5).get());
+  await assertSucceeds(bobDb.collection("publicProfiles").limit(12).get());
+  await assertFails(bobDb.collection("publicProfiles").get());
+  await assertFails(bobDb.collection("publicProfiles").limit(50).get());
+  await assertFails(bobDb.collection("publicProfiles").doc(ALICE).update({ displayName: "乗っ取り", updatedAt: new Date(Date.now() - 1000) }));
+
+  // Bob follows Alice: Bob creates /users/BOB/following/ALICE and /users/ALICE/followers/BOB
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB).collection("following").doc(ALICE).set({
+      targetUid: ALICE,
+      displayName: "ハルト",
+      friendCode: "MNB4K2",
+      createdAt: past,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE).collection("followers").doc(BOB).set({
+      followerUid: BOB,
+      displayName: "ボブ",
+      createdAt: past,
+    })
+  );
+
+  // Self-follow and spoofing another follower fail
+  await assertFails(
+    bobDb.collection("users").doc(BOB).collection("following").doc(BOB).set({
+      targetUid: BOB,
+      displayName: "ボブ",
+      friendCode: "XXXXXX",
+      createdAt: past,
+    })
+  );
+  await assertFails(
+    eveDb.collection("users").doc(ALICE).collection("followers").doc(BOB).set({
+      followerUid: BOB,
+      displayName: "偽装",
+      createdAt: past,
+    })
+  );
+
+  // Reading private following/followers is owner-only
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE).collection("followers").get());
+  await assertFails(bobDb.collection("users").doc(ALICE).collection("followers").get());
+  await assertFails(eveDb.collection("users").doc(BOB).collection("following").get());
+
+  // Unfollow succeeds for Bob
+  await assertSucceeds(bobDb.collection("users").doc(BOB).collection("following").doc(ALICE).delete());
+  await assertSucceeds(bobDb.collection("users").doc(ALICE).collection("followers").doc(BOB).delete());
+});

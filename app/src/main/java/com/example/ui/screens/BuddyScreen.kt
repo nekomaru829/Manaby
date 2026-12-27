@@ -99,9 +99,10 @@ fun BuddyScreen(viewModel: ManabyViewModel) {
         }
     }
 
-    LaunchedEffect(messages.size, streamState) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+    LaunchedEffect(messages.size, streamState is AiTaskState.Streaming, (streamState as? AiTaskState.Streaming)?.partialText?.length) {
+        val lastIndex = messages.size + (if (streamState is AiTaskState.Streaming || streamState is AiTaskState.Loading) 0 else -1)
+        if (lastIndex >= 0) {
+            listState.scrollToItem(lastIndex)
         }
     }
 
@@ -127,11 +128,11 @@ fun BuddyScreen(viewModel: ManabyViewModel) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_manaby_mascot),
+                            painter = painterResource(id = R.drawable.ic_manaby_foreground),
                             contentDescription = "マナビィ",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -354,58 +355,74 @@ private fun ChatBubble(
     message: ChatMessage,
     onSaveAsReview: (() -> Unit)?
 ) {
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (message.isFromUser) Alignment.End else Alignment.Start
+        horizontalArrangement = if (message.isFromUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top
     ) {
-        Surface(
-            color = if (message.isFromUser) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 18.dp,
-                bottomStart = if (message.isFromUser) 18.dp else 4.dp,
-                bottomEnd = if (message.isFromUser) 4.dp else 18.dp
-            ),
-            tonalElevation = if (message.isFromUser) 0.dp else 1.dp,
-            modifier = Modifier.widthIn(max = 310.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                if (!message.isFromUser) {
-                    Text(
-                        text = message.mode.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-                if (message.hasImage) {
-                    Text(
-                        text = "📷 写真添付あり",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (message.isFromUser) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                )
-            }
+        if (!message.isFromUser) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_manaby_foreground),
+                contentDescription = "マナビィ",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .padding(top = 2.dp, end = 8.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+            )
         }
-        if (!message.isFromUser && onSaveAsReview != null && message.id != "welcome") {
-            TextButton(onClick = onSaveAsReview) {
-                Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("復習リストに保存", style = MaterialTheme.typography.labelSmall)
+        Column(
+            horizontalAlignment = if (message.isFromUser) Alignment.End else Alignment.Start
+        ) {
+            Surface(
+                color = if (message.isFromUser) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                shape = RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = if (message.isFromUser) 18.dp else 4.dp,
+                    bottomEnd = if (message.isFromUser) 4.dp else 18.dp
+                ),
+                tonalElevation = if (message.isFromUser) 0.dp else 1.dp,
+                modifier = Modifier.widthIn(max = 290.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    if (!message.isFromUser) {
+                        Text(
+                            text = message.mode.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+                    if (message.hasImage) {
+                        Text(
+                            text = "📷 写真添付あり",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (message.isFromUser) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
+            }
+            if (!message.isFromUser && onSaveAsReview != null && message.id != "welcome") {
+                TextButton(onClick = onSaveAsReview) {
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("復習リストに保存", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

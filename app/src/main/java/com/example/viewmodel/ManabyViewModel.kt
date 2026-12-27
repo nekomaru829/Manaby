@@ -10,13 +10,18 @@ import com.example.data.ChecklistItem
 import com.example.data.DayStudyBar
 import com.example.data.DiaryEntry
 import com.example.data.DiaryMood
+import com.example.data.FollowerRecord
+import com.example.data.FollowingRecord
 import com.example.data.GameQuestion
 import com.example.data.HintMode
 import com.example.data.ManabyAiRepository
 import com.example.data.ManabyRepository
 import com.example.data.NoteAnalysisResult
+import com.example.data.ProfileCatalog
+import com.example.data.PublicProfile
 import com.example.data.ReviewItem
 import com.example.data.ReviewStatus
+import com.example.data.ShopCategory
 import com.example.data.StudyRoom
 import com.example.data.StudySession
 import com.example.data.TomorrowSuggestion
@@ -96,6 +101,28 @@ class ManabyViewModel(
 
     val studyRoomsState: StateFlow<UiState<List<StudyRoom>>> =
         repository.observeStudyRooms(currentUserId).toUiState("バトル部屋")
+
+    val followingState: StateFlow<UiState<List<FollowingRecord>>> =
+        repository.observeFollowing(currentUserId).toUiState("フォロー中")
+
+    val followersState: StateFlow<UiState<List<FollowerRecord>>> =
+        repository.observeFollowers(currentUserId).toUiState("フォロワー")
+
+    // Discover & Friend Profile Cards
+    private val _discoverProfiles = MutableStateFlow<List<PublicProfile>>(emptyList())
+    val discoverProfiles: StateFlow<List<PublicProfile>> = _discoverProfiles.asStateFlow()
+
+    private val _followedProfiles = MutableStateFlow<List<PublicProfile>>(emptyList())
+    val followedProfiles: StateFlow<List<PublicProfile>> = _followedProfiles.asStateFlow()
+
+    private val _searchResult = MutableStateFlow<PublicProfile?>(null)
+    val searchResult: StateFlow<PublicProfile?> = _searchResult.asStateFlow()
+
+    private val _searchMessage = MutableStateFlow<String?>(null)
+    val searchMessage: StateFlow<String?> = _searchMessage.asStateFlow()
+
+    private val _isSearchingFriend = MutableStateFlow(false)
+    val isSearchingFriend: StateFlow<Boolean> = _isSearchingFriend.asStateFlow()
 
     // Transient feedback snackbar / toast message
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -244,6 +271,7 @@ class ManabyViewModel(
                 _lastEarnedPoints.value = pts
                 _showPostStudyDialog.value = true
                 _toastMessage.value = "${durationMinutes}分を記録！+${pts}ptゲット！"
+                syncPublicProfileNow()
                 onSaved(pts)
                 refreshCheeringMessage()
             }.onFailure { err ->
@@ -513,8 +541,160 @@ class ManabyViewModel(
         if (safe.isEmpty()) return
         viewModelScope.launch {
             repository.updateProfileFields(mapOf("displayName" to safe))
-                .onSuccess { _toastMessage.value = "ニックネームを「$safe」に更新しました" }
+                .onSuccess {
+                    _toastMessage.value = "ニックネームを「$safe」に更新しました"
+                    syncPublicProfileNow(overrideName = safe)
+                }
                 .onFailure { _toastMessage.value = it.localizedMessage ?: "更新に失敗しました。" }
+        }
+    }
+
+    fun updateBio(bio: String) {
+        val safe = bio.trim().take(80)
+        viewModelScope.launch {
+            repository.updateProfileFields(mapOf("bio" to safe))
+                .onSuccess {
+                    _toastMessage.value = "ひとことプロフィールを更新しました"
+                    syncPublicProfileNow(overrideBio = safe)
+                }
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "更新に失敗しました。" }
+        }
+    }
+
+    // --- Profile Customization & Point Shop ---
+    fun purchaseOrEquipItem(category: ShopCategory, itemId: String, itemName: String, costPoints: Long) {
+        val profile = (profileState.value as? UiState.Success)?.data ?: return
+        val owned = ProfileCatalog.isOwned(itemId, costPoints, profile.ownedItems)
+        val fieldKey = when (category) {
+            ShopCategory.SKIN -> "equippedSkin"
+            ShopCategory.BACKGROUND -> "equippedBg"
+            ShopCategory.EMOTE -> "equippedEmote"
+            ShopCategory.ANIMATION -> "equippedAnim"
+        }
+
+        if (owned) {
+            viewModelScope.launch {
+                repository.updateProfileFields(mapOf(fieldKey to itemId))
+                    .onSuccess {
+                        _toastMessage.value = "「$itemName」を装備しました！"
+                        syncPublicProfileNow(overrideEquipped = fieldKey to itemId)
+                    }
+                    .onFailure { _toastMessage.value = it.localizedMessage ?: "装備に失敗しました。" }
+            }
+            return
+        }
+
+        if (profile.points < costPoints) {
+            _toastMessage.value = "ポイントが足りません（必要: ${costPoints}pt / 現在: ${profile.points}pt）"
+            return
+        }
+
+        viewModelScope.launch {
+            val nextPoints = (profile.points - costPoints).coerceAtLeast(0L)
+            val nextOwned = (profile.ownedItems + ProfileCatalog.defaultOwnedItems + itemId).distinct().take(100)
+            repository.updateProfileFields(
+                mapOf(
+                    "points" to nextPoints,
+                    "ownedItems" to nextOwned,
+                    fieldKey to itemId
+                )
+            ).onSuccess {
+                _toastMessage.value = "「$itemName」を購入して装備しました！（-${costPoints}pt）"
+                syncPublicProfileNow(overrideEquipped = fieldKey to itemId)
+            }.onFailure {
+                _toastMessage.value = it.localizedMessage ?: "購入に失敗しました。"
+            }
+        }
+    }
+
+    fun syncPublicProfileNow(
+        overrideName: String? = null,
+        overrideBio: String? = null,
+        overrideEquipped: Pair<String, String>? = null
+    ) {
+        val base = (profileState.value as? UiState.Success)?.data ?: return
+        val sessions = (sessionsState.value as? UiState.Success)?.data.orEmpty()
+        val todayKey = DateKeyUtil.todayKey()
+        val todayMins = sessions.filter { it.dateKey == todayKey }.sumOf { it.durationMinutes }
+        val updated = base.copy(
+            displayName = overrideName ?: base.displayName,
+            bio = overrideBio ?: base.bio,
+            equippedSkin = if (overrideEquipped?.first == "equippedSkin") overrideEquipped.second else base.equippedSkin,
+            equippedBg = if (overrideEquipped?.first == "equippedBg") overrideEquipped.second else base.equippedBg,
+            equippedEmote = if (overrideEquipped?.first == "equippedEmote") overrideEquipped.second else base.equippedEmote,
+            equippedAnim = if (overrideEquipped?.first == "equippedAnim") overrideEquipped.second else base.equippedAnim
+        )
+        viewModelScope.launch {
+            repository.syncPublicProfile(updated, todayMins)
+        }
+    }
+
+    // --- Friends / Follow ---
+    fun refreshDiscoverProfiles() {
+        viewModelScope.launch {
+            repository.fetchDiscoverProfiles(currentUserId)
+                .onSuccess { _discoverProfiles.value = it }
+        }
+    }
+
+    fun refreshFollowedProfiles(followingIds: List<String>) {
+        viewModelScope.launch {
+            _followedProfiles.value = repository.fetchPublicProfilesByIds(followingIds)
+        }
+    }
+
+    fun searchFriendByCode(rawCode: String) {
+        val trimmed = rawCode.trim()
+        if (trimmed.isEmpty()) {
+            _searchResult.value = null
+            _searchMessage.value = "フレンドコードを入力してください。"
+            return
+        }
+        viewModelScope.launch {
+            _isSearchingFriend.value = true
+            _searchMessage.value = null
+            repository.findPublicProfileByCode(trimmed)
+                .onSuccess { found ->
+                    if (found == null) {
+                        _searchResult.value = null
+                        _searchMessage.value = "コード「${trimmed.uppercase()}」のユーザーが見つかりませんでした。"
+                    } else if (found.userId == currentUserId) {
+                        _searchResult.value = null
+                        _searchMessage.value = "これはあなた自身のフレンドコードです。"
+                    } else {
+                        _searchResult.value = found
+                    }
+                }
+                .onFailure {
+                    _searchResult.value = null
+                    _searchMessage.value = it.localizedMessage ?: "検索に失敗しました。"
+                }
+            _isSearchingFriend.value = false
+        }
+    }
+
+    fun clearFriendSearch() {
+        _searchResult.value = null
+        _searchMessage.value = null
+    }
+
+    fun followUser(target: PublicProfile) {
+        val myName = (profileState.value as? UiState.Success)?.data?.displayName ?: "まなび生"
+        viewModelScope.launch {
+            repository.followUser(target, myName)
+                .onSuccess {
+                    _toastMessage.value = "${target.displayName}さんをフォローしました！"
+                    refreshDiscoverProfiles()
+                }
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "フォローに失敗しました。" }
+        }
+    }
+
+    fun unfollowUser(targetUid: String, targetName: String) {
+        viewModelScope.launch {
+            repository.unfollowUser(targetUid)
+                .onSuccess { _toastMessage.value = "${targetName}さんのフォローを解除しました" }
+                .onFailure { _toastMessage.value = it.localizedMessage ?: "フォロー解除に失敗しました。" }
         }
     }
 

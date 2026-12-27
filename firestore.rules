@@ -45,7 +45,30 @@ service cloud.firestore {
         data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
         data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59 &&
         (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 20)) &&
+        (!('friendCode' in data) || (data.friendCode is string && data.friendCode.size() <= 12)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 80)) &&
+        (!('equippedSkin' in data) || (data.equippedSkin is string && data.equippedSkin.size() >= 1 && data.equippedSkin.size() <= 40)) &&
+        (!('equippedBg' in data) || (data.equippedBg is string && data.equippedBg.size() >= 1 && data.equippedBg.size() <= 40)) &&
+        (!('equippedEmote' in data) || (data.equippedEmote is string && data.equippedEmote.size() >= 1 && data.equippedEmote.size() <= 40)) &&
+        (!('equippedAnim' in data) || (data.equippedAnim is string && data.equippedAnim.size() >= 1 && data.equippedAnim.size() <= 40)) &&
+        (!('ownedItems' in data) || (data.ownedItems is list && data.ownedItems.size() <= 100)) &&
         isValidPastOrNowTimestamp(data.createdAt) &&
+        isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.userId == userId &&
+        data.friendCode is string && data.friendCode.size() >= 4 && data.friendCode.size() <= 12 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.bio is string && data.bio.size() <= 80 &&
+        data.equippedSkin is string && data.equippedSkin.size() >= 1 && data.equippedSkin.size() <= 40 &&
+        data.equippedBg is string && data.equippedBg.size() >= 1 && data.equippedBg.size() <= 40 &&
+        data.equippedEmote is string && data.equippedEmote.size() >= 1 && data.equippedEmote.size() <= 40 &&
+        data.equippedAnim is string && data.equippedAnim.size() >= 1 && data.equippedAnim.size() <= 40 &&
+        data.todayMinutes is int && data.todayMinutes >= 0 && data.todayMinutes <= 1440 &&
+        data.totalMinutes is int && data.totalMinutes >= 0 && data.totalMinutes <= 1000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.highScore is int && data.highScore >= 0 && data.highScore <= 100000 &&
         isValidPastOrNowTimestamp(data.updatedAt);
     }
 
@@ -134,7 +157,8 @@ service cloud.firestore {
           'userId', 'displayName', 'dailyGoalMinutes', 'totalStudyMinutes',
           'points', 'streakDays', 'highScore', 'alertSoundEnabled',
           'alertVibrateEnabled', 'reminderHour', 'reminderMinute',
-          'lastStudyDate', 'createdAt', 'updatedAt'
+          'lastStudyDate', 'friendCode', 'bio', 'equippedSkin', 'equippedBg',
+          'equippedEmote', 'equippedAnim', 'ownedItems', 'createdAt', 'updatedAt'
         ]) &&
         isValidUserProfile(incoming(), userId);
 
@@ -147,7 +171,8 @@ service cloud.firestore {
           'displayName', 'dailyGoalMinutes', 'totalStudyMinutes',
           'points', 'streakDays', 'highScore', 'alertSoundEnabled',
           'alertVibrateEnabled', 'reminderHour', 'reminderMinute',
-          'lastStudyDate', 'updatedAt'
+          'lastStudyDate', 'friendCode', 'bio', 'equippedSkin', 'equippedBg',
+          'equippedEmote', 'equippedAnim', 'ownedItems', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
@@ -239,6 +264,76 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(diaryId);
       }
+
+      // 5b. Following list (owner-only)
+      match /following/{targetUid} {
+        allow get: if isOwner(userId) && isValidId(targetUid);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(targetUid) &&
+          targetUid != userId &&
+          incoming().keys().hasAll(['targetUid', 'displayName', 'friendCode', 'createdAt']) &&
+          incoming().keys().hasOnly(['targetUid', 'displayName', 'friendCode', 'createdAt']) &&
+          incoming().targetUid == targetUid &&
+          incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 40 &&
+          incoming().friendCode is string && incoming().friendCode.size() <= 12 &&
+          isValidPastOrNowTimestamp(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(targetUid);
+      }
+
+      // 5c. Followers list (owner can read/remove; signed-in users can only add/remove themselves)
+      match /followers/{followerUid} {
+        allow get: if isOwner(userId) && isValidId(followerUid);
+        allow list: if isOwner(userId);
+
+        allow create: if isSignedIn() &&
+          request.auth.uid == followerUid &&
+          isValidId(userId) &&
+          userId != followerUid &&
+          incoming().keys().hasAll(['followerUid', 'displayName', 'createdAt']) &&
+          incoming().keys().hasOnly(['followerUid', 'displayName', 'createdAt']) &&
+          incoming().followerUid == followerUid &&
+          incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 40 &&
+          isValidPastOrNowTimestamp(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && (request.auth.uid == followerUid || request.auth.uid == userId);
+      }
+    }
+
+    // 5d. Non-PII Public Profiles for Friends & Customized Avatar Cards
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && request.query.limit <= 20;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'friendCode', 'displayName', 'bio',
+          'equippedSkin', 'equippedBg', 'equippedEmote', 'equippedAnim',
+          'todayMinutes', 'totalMinutes', 'streakDays', 'highScore', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'friendCode', 'displayName', 'bio',
+          'equippedSkin', 'equippedBg', 'equippedEmote', 'equippedAnim',
+          'todayMinutes', 'totalMinutes', 'streakDays', 'highScore', 'updatedAt'
+        ]) &&
+        isValidPublicProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasOnly([
+          'userId', 'friendCode', 'displayName', 'bio',
+          'equippedSkin', 'equippedBg', 'equippedEmote', 'equippedAnim',
+          'todayMinutes', 'totalMinutes', 'streakDays', 'highScore', 'updatedAt'
+        ]) &&
+        isValidPublicProfile(incoming(), userId) &&
+        incoming().userId == existing().userId;
+
+      allow delete: if isOwner(userId) && isValidId(userId);
     }
 
     // 6. Shared Friend Study-Battle Rooms (code-gated lookup, member-scoped list)

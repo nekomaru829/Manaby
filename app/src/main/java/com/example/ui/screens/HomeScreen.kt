@@ -73,8 +73,10 @@ import com.example.data.AiTaskState
 import com.example.data.ReviewStatus
 import com.example.data.StudySubjects
 import com.example.data.UiState
+import com.example.data.ProfileCatalog
 import com.example.ui.components.InlineErrorBanner
 import com.example.ui.components.MiniStatPill
+import com.example.ui.components.SimpleManabyAvatar
 import com.example.ui.components.StudyProgressRing
 import com.example.ui.components.WeeklyStudyBarChart
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -87,7 +89,8 @@ fun HomeScreen(
     viewModel: ManabyViewModel,
     onNavigateToBuddy: () -> Unit,
     onNavigateToReview: () -> Unit,
-    onNavigateToPack: () -> Unit
+    onNavigateToPack: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     val context = LocalContext.current
     val profileUi by viewModel.profileState.collectAsStateWithLifecycle()
@@ -156,7 +159,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.img_manaby_mascot),
+                                painter = painterResource(id = R.drawable.ic_manaby_foreground),
                                 contentDescription = "マナビィ",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -174,6 +177,17 @@ fun HomeScreen(
                                     text = "今日も自分のペースで一歩ずつ",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = onOpenProfile,
+                                modifier = Modifier.testTag("home_open_profile_button")
+                            ) {
+                                SimpleManabyAvatar(
+                                    skinId = profile?.equippedSkin ?: ProfileCatalog.DEFAULT_SKIN,
+                                    emoteId = profile?.equippedEmote ?: ProfileCatalog.DEFAULT_EMOTE,
+                                    animId = profile?.equippedAnim ?: ProfileCatalog.DEFAULT_ANIM,
+                                    size = 38.dp
                                 )
                             }
                             IconButton(

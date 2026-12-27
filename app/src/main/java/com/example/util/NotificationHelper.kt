@@ -136,13 +136,13 @@ object ManabyNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val body = if (uncheckedCount > 0) {
-            "おつかれさま！明日の持ち物がまだ ${uncheckedCount}個 未確認だよ。忘れ物チェックしよう！"
+            "まだチェックしていない項目が ${uncheckedCount}件 あります。やること・持ち物を確認しよう！"
         } else {
-            "おつかれさま！明日の持ち物はバッチリ確認済み。目標と日記を書いてゆっくり休もう！"
+            "やること・持ち物は確認済みです。ゆっくり休んでね！"
         }
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("マナビィ：明日の持ち物OK？")
+            .setContentTitle("明日の準備はできた？")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -172,7 +172,7 @@ object MediaHelper {
         )
     }
 
-    fun loadScaledBitmap(context: Context, uri: Uri, maxDim: Int = 1280): Bitmap? {
+    fun loadScaledBitmap(context: Context, uri: Uri, maxDim: Int = 960): Bitmap? {
         return try {
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {

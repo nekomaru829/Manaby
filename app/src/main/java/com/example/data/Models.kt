@@ -80,8 +80,53 @@ data class UserProfile(
     val reminderHour: Long = 21L,
     val reminderMinute: Long = 30L,
     val lastStudyDate: String = "",
+    val friendCode: String = "",
+    val bio: String = "",
+    val equippedSkin: String = ProfileCatalog.DEFAULT_SKIN,
+    val equippedBg: String = ProfileCatalog.DEFAULT_BG,
+    val equippedEmote: String = ProfileCatalog.DEFAULT_EMOTE,
+    val equippedAnim: String = ProfileCatalog.DEFAULT_ANIM,
+    val ownedItems: List<String> = ProfileCatalog.defaultOwnedItems,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PublicProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val friendCode: String = "",
+    val displayName: String = "まなび生",
+    val bio: String = "",
+    val equippedSkin: String = ProfileCatalog.DEFAULT_SKIN,
+    val equippedBg: String = ProfileCatalog.DEFAULT_BG,
+    val equippedEmote: String = ProfileCatalog.DEFAULT_EMOTE,
+    val equippedAnim: String = ProfileCatalog.DEFAULT_ANIM,
+    val todayMinutes: Long = 0L,
+    val totalMinutes: Long = 0L,
+    val streakDays: Long = 0L,
+    val highScore: Long = 0L,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FollowingRecord(
+    @DocumentId val id: String = "",
+    val targetUid: String = "",
+    val displayName: String = "",
+    val friendCode: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FollowerRecord(
+    @DocumentId val id: String = "",
+    val followerUid: String = "",
+    val displayName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
 )
 
 @Keep

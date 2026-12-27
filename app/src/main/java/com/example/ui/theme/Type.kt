@@ -8,8 +8,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val ZenMaruFontFamily = FontFamily(
-    Font(R.font.zen_maru_gothic, FontWeight.Normal)
+// Zen Kaku Gothic New: clean modern Japanese Kaku Gothic closest to Hiragino Kaku Gothic
+val KakuGothicFontFamily = FontFamily(
+    Font(R.font.zen_kaku_gothic_new, FontWeight.Normal),
+    Font(R.font.zen_kaku_gothic_new_medium, FontWeight.Medium),
+    Font(R.font.zen_kaku_gothic_new_medium, FontWeight.SemiBold),
+    Font(R.font.zen_kaku_gothic_new_bold, FontWeight.Bold)
 )
 
 val PlusJakartaFontFamily = FontFamily(
@@ -22,61 +26,99 @@ val JetBrainsMonoFontFamily = FontFamily(
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
         letterSpacing = (-0.5).sp
     ),
+    displayMedium = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 34.sp
+    ),
     headlineLarge = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.25).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp
     ),
+    headlineSmall = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp
+    ),
     titleLarge = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
+    titleSmall = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        lineHeight = 19.sp
+    ),
     bodyLarge = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 23.sp
+        lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = ZenMaruFontFamily,
+        fontFamily = KakuGothicFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 20.sp
+        fontSize = 13.5.sp,
+        lineHeight = 21.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = ZenMaruFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.2.sp
     ),
+    labelMedium = TextStyle(
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.2.sp
+    ),
     labelSmall = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = KakuGothicFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.3.sp
+        lineHeight = 15.sp,
+        letterSpacing = 0.2.sp
     )
 )

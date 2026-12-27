@@ -73,6 +73,7 @@ class ManabyRepository(
             val snap = ref.get().await()
             if (!snap.exists()) {
                 val safeName = defaultDisplayName.trim().take(40).ifEmpty { "まなび生" }
+                val friendCode = generateRoomCode()
                 val payload = mapOf(
                     "userId" to uid,
                     "displayName" to safeName,
@@ -86,10 +87,29 @@ class ManabyRepository(
                     "reminderHour" to 21L,
                     "reminderMinute" to 30L,
                     "lastStudyDate" to "",
+                    "friendCode" to friendCode,
+                    "bio" to "",
+                    "equippedSkin" to ProfileCatalog.DEFAULT_SKIN,
+                    "equippedBg" to ProfileCatalog.DEFAULT_BG,
+                    "equippedEmote" to ProfileCatalog.DEFAULT_EMOTE,
+                    "equippedAnim" to ProfileCatalog.DEFAULT_ANIM,
+                    "ownedItems" to ProfileCatalog.defaultOwnedItems,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 ref.set(payload).await()
+            } else {
+                // Backfill friendCode & default ownedItems for pre-existing accounts
+                val existingCode = snap.getString("friendCode").orEmpty()
+                if (existingCode.isBlank()) {
+                    ref.update(
+                        mapOf(
+                            "friendCode" to generateRoomCode(),
+                            "ownedItems" to ProfileCatalog.defaultOwnedItems,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -617,6 +637,217 @@ class ManabyRepository(
             val ref = db.collection("studyRooms").document(roomCode)
             docPath = ref.path
             ref.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    // --- Public Profiles & Follow System ---
+    suspend fun syncPublicProfile(
+        profile: UserProfile,
+        todayMinutes: Long
+    ): Result<Unit> {
+        var docPath = "publicProfiles/unknown"
+        return try {
+            val uid = requireUserId()
+            val code = profile.friendCode.trim().uppercase().take(12).ifBlank { generateRoomCode() }
+            if (profile.friendCode.isBlank()) {
+                db.collection("users").document(uid).update(
+                    mapOf("friendCode" to code, "updatedAt" to FieldValue.serverTimestamp())
+                ).await()
+            }
+            val ref = db.collection("publicProfiles").document(uid)
+            docPath = ref.path
+            val payload = mapOf(
+                "userId" to uid,
+                "friendCode" to code,
+                "displayName" to profile.displayName.trim().take(40).ifEmpty { "まなび生" },
+                "bio" to profile.bio.trim().take(80),
+                "equippedSkin" to profile.equippedSkin.ifBlank { ProfileCatalog.DEFAULT_SKIN }.take(40),
+                "equippedBg" to profile.equippedBg.ifBlank { ProfileCatalog.DEFAULT_BG }.take(40),
+                "equippedEmote" to profile.equippedEmote.ifBlank { ProfileCatalog.DEFAULT_EMOTE }.take(40),
+                "equippedAnim" to profile.equippedAnim.ifBlank { ProfileCatalog.DEFAULT_ANIM }.take(40),
+                "todayMinutes" to todayMinutes.coerceIn(0L, 1440L),
+                "totalMinutes" to profile.totalStudyMinutes.coerceIn(0L, 1_000_000L),
+                "streakDays" to profile.streakDays.coerceIn(0L, 3650L),
+                "highScore" to profile.highScore.coerceIn(0L, 100_000L),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            ref.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    fun observeFollowing(userId: String): Flow<List<FollowingRecord>> = flow {
+        val path = "users/$userId/following"
+        emitAll(
+            db.collection("users").document(userId).collection("following")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        FollowingRecord::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .logFirestoreErrors(userId, OperationType.LIST, path)
+        )
+    }
+
+    fun observeFollowers(userId: String): Flow<List<FollowerRecord>> = flow {
+        val path = "users/$userId/followers"
+        emitAll(
+            db.collection("users").document(userId).collection("followers")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        FollowerRecord::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .logFirestoreErrors(userId, OperationType.LIST, path)
+        )
+    }
+
+    suspend fun fetchDiscoverProfiles(excludeUid: String): Result<List<PublicProfile>> {
+        val path = "publicProfiles"
+        return try {
+            requireUserId()
+            val snap = db.collection("publicProfiles")
+                .limit(18)
+                .get()
+                .await()
+            val list = snap.toObjects(
+                PublicProfile::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            ).filter { it.userId != excludeUid }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun findPublicProfileByCode(rawCode: String): Result<PublicProfile?> {
+        val path = "publicProfiles"
+        return try {
+            requireUserId()
+            val code = rawCode.trim().uppercase().filter { it.isLetterOrDigit() }
+            require(code.length in 4..12) { "フレンドコードは4〜12文字で入力してください。" }
+            val snap = db.collection("publicProfiles")
+                .whereEqualTo("friendCode", code)
+                .limit(5)
+                .get()
+                .await()
+            val match = snap.documents.firstOrNull()?.toObject(
+                PublicProfile::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            )
+            Result.success(match)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchPublicProfilesByIds(uids: List<String>): List<PublicProfile> {
+        if (uids.isEmpty()) return emptyList()
+        return try {
+            requireUserId()
+            uids.distinct().take(20).mapNotNull { id ->
+                try {
+                    val snap = db.collection("publicProfiles").document(id).get().await()
+                    if (snap.exists()) {
+                        snap.toObject(
+                            PublicProfile::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    } else null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun followUser(target: PublicProfile, myDisplayName: String): Result<Unit> {
+        var docPath = "users/unknown/following"
+        return try {
+            val uid = requireUserId()
+            require(target.userId.isNotBlank() && target.userId != uid) { "自分自身はフォローできません。" }
+            val safeMyName = myDisplayName.trim().take(40).ifEmpty { "まなび生" }
+            val safeTargetName = target.displayName.trim().take(40).ifEmpty { "まなび生" }
+            val safeTargetCode = target.friendCode.trim().uppercase().take(12)
+
+            val myFollowingRef = db.collection("users").document(uid)
+                .collection("following").document(target.userId)
+            val theirFollowerRef = db.collection("users").document(target.userId)
+                .collection("followers").document(uid)
+            docPath = myFollowingRef.path
+
+            val batch = db.batch()
+            batch.set(
+                myFollowingRef,
+                mapOf(
+                    "targetUid" to target.userId,
+                    "displayName" to safeTargetName,
+                    "friendCode" to safeTargetCode,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                theirFollowerRef,
+                mapOf(
+                    "followerUid" to uid,
+                    "displayName" to safeMyName,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun unfollowUser(targetUid: String): Result<Unit> {
+        var docPath = "users/unknown/following/$targetUid"
+        return try {
+            val uid = requireUserId()
+            require(targetUid.isNotBlank() && targetUid != uid)
+            val myFollowingRef = db.collection("users").document(uid)
+                .collection("following").document(targetUid)
+            val theirFollowerRef = db.collection("users").document(targetUid)
+                .collection("followers").document(uid)
+            docPath = myFollowingRef.path
+
+            val batch = db.batch()
+            batch.delete(myFollowingRef)
+            batch.delete(theirFollowerRef)
+            batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

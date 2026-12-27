@@ -28,9 +28,13 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backpack
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -70,12 +74,19 @@ import com.example.data.UiState
 import com.example.firebase.signOutFromManaby
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.InlineErrorBanner
+import com.example.util.AppThemeMode
 import com.example.util.DateKeyUtil
 import com.example.util.ManabyNotificationHelper
 import com.example.viewmodel.ManabyViewModel
+import com.example.widget.StudyStatsWidgetProvider
 
 @Composable
-fun PackScreen(viewModel: ManabyViewModel) {
+fun PackScreen(
+    viewModel: ManabyViewModel,
+    themeMode: AppThemeMode,
+    onChangeThemeMode: (AppThemeMode) -> Unit,
+    onOpenProfile: (openFriends: Boolean) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
@@ -481,15 +492,99 @@ fun PackScreen(viewModel: ManabyViewModel) {
                 }
             }
 
-            // Profile Nickname & Sign Out
+            // Appearance (Dark Mode) & Widget Settings
+            item {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.DarkMode,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("表示テーマ・ウィジェット", style = MaterialTheme.typography.titleLarge)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = themeMode == mode,
+                                    onClick = { onChangeThemeMode(mode) },
+                                    label = { Text(mode.label) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("theme_mode_${mode.name.lowercase()}")
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val pinned = StudyStatsWidgetProvider.requestPinWidget(context)
+                                if (pinned) {
+                                    viewModel.showToast("ホーム画面へのウィジェット追加を開きました！")
+                                } else {
+                                    viewModel.showToast("ホーム画面を長押し →「ウィジェット」から「マナビィ」を追加できます。")
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("pin_widget_button")
+                        ) {
+                            Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("勉強時間＆連続記録ウィジェットを追加")
+                        }
+                    }
+                }
+            }
+
+            // Profile Customize & Friends Quick Entry + Sign Out
             item {
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("アカウント設定", style = MaterialTheme.typography.titleMedium)
+                        Text("アカウント・カスタマイズ", style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onOpenProfile(false) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("open_profile_shop_button")
+                            ) {
+                                Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("着せ替え")
+                            }
+                            OutlinedButton(
+                                onClick = { onOpenProfile(true) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("open_friends_button")
+                            ) {
+                                Icon(Icons.Rounded.People, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("フレンド")
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically

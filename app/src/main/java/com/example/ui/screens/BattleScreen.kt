@@ -71,7 +71,10 @@ import com.example.viewmodel.GameSessionState
 import com.example.viewmodel.ManabyViewModel
 
 @Composable
-fun BattleScreen(viewModel: ManabyViewModel) {
+fun BattleScreen(
+    viewModel: ManabyViewModel,
+    onOpenFriends: () -> Unit
+) {
     val context = LocalContext.current
     val profileUi by viewModel.profileState.collectAsStateWithLifecycle()
     val roomsUi by viewModel.studyRoomsState.collectAsStateWithLifecycle()
@@ -265,6 +268,18 @@ fun BattleScreen(viewModel: ManabyViewModel) {
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("コードで参加")
                             }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onOpenFriends,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("battle_open_friends_button")
+                        ) {
+                            Icon(Icons.Rounded.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("フレンド（フォロー）を探す・管理")
                         }
                     }
                 }

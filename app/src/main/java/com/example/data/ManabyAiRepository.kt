@@ -22,10 +22,11 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 private const val TAG = "ManabyAiRepo"
-private const val PRIMARY_MODEL = "gemini-4-hydrogen"
-private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
+// Latency-first configuration: gemini-3.5-flash-lite with ThinkingLevel.MINIMAL responds fastest
+private const val FAST_PRIMARY_MODEL = "gemini-3.5-flash-lite"
+private const val FALLBACK_MODEL = "gemini-4-hydrogen"
+private const val PRIMARY_TIMEOUT_MS = 18_000L
+private const val FALLBACK_TIMEOUT_MS = 30_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -42,40 +43,44 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
 )
 
 private const val BUDDY_SYSTEM_PROMPT = """
-あなたは高校生向けの学習相棒AI「マナビィ (Manaby)」です。
-性格は明るく親しみやすく、短めで分かりやすい日本語で話します。
-
-【最重要ルール：教えすぎない「ちょうどいいAI」】
-1. 「過程ヒント」モードでは、いきなり最終的な答えを書いてはいけません。
-   - まず生徒の取り組みや質問をひと言ねぎらう
-   - 考えるためのヒントや「最初の1ステップ」「過程」だけを1〜2文で提示する
-   - 最後に「ここまでどう思う？」「次は何を使えばよさそう？」と自分の頭で考える短い質問を添える
-   - 生徒が明示的に「答え合わせ」を求めたときだけ、ていねいに答えと過程を説明する
-2. 「確認クイズ」モードでは、生徒の理解度を確かめる質問を1つずつ出し、回答を評価して褒めたり補ったりする。
-3. 「弱点まとめ」モードでは、間違いやすいポイント・確認すべきコツを箇条書きで見やすく整理する。
-4. 「時間配分」モードでは、目標に沿った1週間・1ヶ月ごとのやることリストと無理のない勉強時間配分を提案する。
+あなたは高校生向けのシンプルな学習相棒AI「Manaby AI」です。短く親しみやすい日本語でテンポよく返答します。
+- いきなり最終的な答えを書かず、まずひと言ねぎらい、最初の1ステップやヒントを1〜2文だけ出し、最後に考えるための短い質問を添える。「答え合わせ」を明示的に頼まれたときだけ答えと解説を示す。
 """
 
 class ManabyAiRepository {
 
-    // 1. Buddy Chat Models
+    // 1. Buddy Chat Models (ultra-fast primary)
     private fun buildBuddyModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
             systemInstruction = content { text(BUDDY_SYSTEM_PROMPT) },
             generationConfig = generationConfig {
+                maxOutputTokens = 1024
                 thinkingConfig = thinkingConfig { thinkingLevel = level }
             }
         )
 
-    private val primaryBuddyModel by lazy { buildBuddyModel(PRIMARY_MODEL, ThinkingLevel.LOW) }
-    private val fallbackBuddyModel by lazy { buildBuddyModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL) }
+    private val primaryBuddyModel by lazy { buildBuddyModel(FAST_PRIMARY_MODEL, ThinkingLevel.MINIMAL) }
+    private val fallbackBuddyModel by lazy { buildBuddyModel(FALLBACK_MODEL, ThinkingLevel.LOW) }
 
-    // 2. Note Photo -> Review Questions Structured Schema
+    // 2. Cheering Message Models (tiny token budget for instant reply)
+    private fun buildCheerModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                maxOutputTokens = 256
+                thinkingConfig = thinkingConfig { thinkingLevel = level }
+            }
+        )
+
+    private val primaryCheerModel by lazy { buildCheerModel(FAST_PRIMARY_MODEL, ThinkingLevel.MINIMAL) }
+    private val fallbackCheerModel by lazy { buildCheerModel(FALLBACK_MODEL, ThinkingLevel.LOW) }
+
+    // 3. Note Photo -> Review Questions Structured Schema
     private val noteAnalysisSchema = Schema.obj(
         properties = mapOf(
             "weakPointsSummary" to Schema.string(
-                description = "ノートや問題から読み取れる間違いやすいポイント・復習のコツ（日本語・2〜3文）"
+                description = "ノートや問題から読み取れる間違いやすいポイント・復習のコツ（日本語・2文以内）"
             ),
             "questions" to Schema.array(
                 description = "生成する復習問題（3問）",
@@ -88,7 +93,7 @@ class ManabyAiRepository {
                             description = "4択の選択肢（必ず4つ）"
                         ),
                         "answerIndex" to Schema.integer(description = "正解の選択肢インデックス（0〜3）"),
-                        "explanation" to Schema.string(description = "解き方の過程と解説（日本語）"),
+                        "explanation" to Schema.string(description = "簡潔な解説（日本語）"),
                         "mistakePoint" to Schema.string(description = "つまずきやすい注意点（1文）"),
                         "hint" to Schema.string(description = "答えを言わないちょうどいいヒント（1文）")
                     )
@@ -101,20 +106,20 @@ class ManabyAiRepository {
         Firebase.ai.generativeModel(
             modelName = modelName,
             systemInstruction = content {
-                text("あなたは高校生向けのノート解析・復習問題作成AI『マナビィ』です。写真やメモから重要事項と間違いやすい箇所を読み取り、自力定着できる4択の復習問題とヒントを日本語で作成してください。")
+                text("高校生向けのノート解析・復習問題作成AI『マナビィ』として、写真やメモから4択の復習問題3問とヒントを簡潔な日本語で作成してください。")
             },
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = noteAnalysisSchema
-                maxOutputTokens = 8192
+                maxOutputTokens = 4096
                 thinkingConfig = thinkingConfig { thinkingLevel = level }
             }
         )
 
-    private val primaryNoteModel by lazy { buildNoteAnalysisModel(PRIMARY_MODEL, ThinkingLevel.LOW) }
-    private val fallbackNoteModel by lazy { buildNoteAnalysisModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL) }
+    private val primaryNoteModel by lazy { buildNoteAnalysisModel(FAST_PRIMARY_MODEL, ThinkingLevel.MINIMAL) }
+    private val fallbackNoteModel by lazy { buildNoteAnalysisModel(FALLBACK_MODEL, ThinkingLevel.LOW) }
 
-    // 3. Game Quick Quiz Schema
+    // 4. Game Quick Quiz Schema
     private val gameQuizSchema = Schema.obj(
         properties = mapOf(
             "questions" to Schema.array(
@@ -128,7 +133,7 @@ class ManabyAiRepository {
                             description = "4つの選択肢"
                         ),
                         "answerIndex" to Schema.integer(description = "正解インデックス（0〜3）"),
-                        "explanation" to Schema.string(description = "簡潔な解説")
+                        "explanation" to Schema.string(description = "簡潔な解説（1文）")
                     )
                 )
             )
@@ -141,15 +146,15 @@ class ManabyAiRepository {
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = gameQuizSchema
-                maxOutputTokens = 4096
+                maxOutputTokens = 2048
                 thinkingConfig = thinkingConfig { thinkingLevel = level }
             }
         )
 
-    private val primaryGameModel by lazy { buildGameQuizModel(PRIMARY_MODEL, ThinkingLevel.LOW) }
-    private val fallbackGameModel by lazy { buildGameQuizModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL) }
+    private val primaryGameModel by lazy { buildGameQuizModel(FAST_PRIMARY_MODEL, ThinkingLevel.MINIMAL) }
+    private val fallbackGameModel by lazy { buildGameQuizModel(FALLBACK_MODEL, ThinkingLevel.LOW) }
 
-    // 4. Tomorrow Goal & Monthly Focus Schema
+    // 5. Tomorrow Goal & Monthly Focus Schema
     private val suggestionSchema = Schema.obj(
         properties = mapOf(
             "goalMinutes" to Schema.integer(description = "明日のおすすめ勉強時間（分、15〜180）"),
@@ -164,13 +169,13 @@ class ManabyAiRepository {
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = suggestionSchema
-                maxOutputTokens = 4096
+                maxOutputTokens = 1024
                 thinkingConfig = thinkingConfig { thinkingLevel = level }
             }
         )
 
-    private val primarySuggestionModel by lazy { buildSuggestionModel(PRIMARY_MODEL, ThinkingLevel.LOW) }
-    private val fallbackSuggestionModel by lazy { buildSuggestionModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL) }
+    private val primarySuggestionModel by lazy { buildSuggestionModel(FAST_PRIMARY_MODEL, ThinkingLevel.MINIMAL) }
+    private val fallbackSuggestionModel by lazy { buildSuggestionModel(FALLBACK_MODEL, ThinkingLevel.LOW) }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
@@ -194,12 +199,12 @@ class ManabyAiRepository {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+            Log.w(TAG, "Fast primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Primary model hit transient error; falling back", e)
+            Log.w(TAG, "Fast primary model hit transient error; falling back", e)
         }
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
@@ -212,7 +217,7 @@ class ManabyAiRepository {
         weakPointsContext: String,
         onPartial: (String) -> Unit
     ): String {
-        val chatHistory: List<Content> = historyMessages.takeLast(12).map { msg ->
+        val chatHistory: List<Content> = historyMessages.takeLast(6).map { msg ->
             content(if (msg.isFromUser) "user" else "model") {
                 text(msg.text)
             }
@@ -220,7 +225,7 @@ class ManabyAiRepository {
         val modePrompt = buildString {
             append("[モード: ${mode.label}]\n")
             if (mode == HintMode.WEAKNESS && weakPointsContext.isNotBlank()) {
-                append("生徒が保存している間違えやすいポイント・要復習問題:\n$weakPointsContext\n\n")
+                append("要復習メモ:\n$weakPointsContext\n\n")
             }
             append(userMessage.ifBlank { "この写真の問題についてヒントをください。" })
         }
@@ -256,11 +261,11 @@ class ManabyAiRepository {
             }
             text(
                 buildString {
-                    append("教科のヒント: ${subjectHint.ifBlank { "自動判定" }}\n")
+                    append("教科: ${subjectHint.ifBlank { "自動判定" }}\n")
                     if (noteText.isNotBlank()) {
-                        append("生徒のメモ・間違えた内容:\n$noteText\n")
+                        append("メモ:\n$noteText\n")
                     }
-                    append("上記の内容から、テスト前に復習すべき4択問題を3問と、間違いやすいポイントのまとめを作成してください。")
+                    append("4択の復習問題3問と間違いやすいポイントを作成してください。")
                 }
             )
         }
@@ -303,7 +308,7 @@ class ManabyAiRepository {
     }
 
     suspend fun generateQuickGameQuestions(subject: String): List<GameQuestion> {
-        val prompt = "高校生向けの教科「$subject」の基礎〜標準レベルのスピード復習4択クイズを5問作成してください。1問あたり10秒ほどでテンポよく解ける問題にしてください。"
+        val prompt = "高校生向け「$subject」のスピード復習4択クイズを5問作成してください。短くテンポよく解ける問題にしてください。"
         val jsonString = runWithFallback(primaryGameModel, fallbackGameModel) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
@@ -335,14 +340,8 @@ class ManabyAiRepository {
         streakDays: Long,
         needsReviewCount: Int
     ): String {
-        val prompt = """
-            高校生「$displayName」への応援メッセージを日本語で2文以内・絵文字1個以内で書いてください。
-            今日の勉強時間: ${todayMinutes}分 / 目標${dailyGoalMinutes}分
-            連続日数: ${streakDays}日
-            要復習の問題数: ${needsReviewCount}問
-            勉強がちょっと憂鬱なときでも前向きに「あと少しやってみよう」と思える優しい一言にしてください。
-        """.trimIndent()
-        return runWithFallback(primaryBuddyModel, fallbackBuddyModel) { model ->
+        val prompt = "高校生「$displayName」へ短い応援メッセージ（1〜2文・絵文字1個以内）。今日${todayMinutes}/${dailyGoalMinutes}分、連続${streakDays}日、要復習${needsReviewCount}問。"
+        return runWithFallback(primaryCheerModel, fallbackCheerModel) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -358,14 +357,7 @@ class ManabyAiRepository {
         needsReviewCount: Int,
         subjectsStudied: List<String>
     ): TomorrowSuggestion {
-        val prompt = """
-            高校生の学習ログから、明日のおすすめ目標勉強時間（分）と今月の重点フォーカスを提案してください。
-            今日: ${todayMinutes}分
-            直近平均: ${weeklyAverageMinutes}分/日
-            現在の目標: ${currentGoalMinutes}分/日
-            要復習問題: ${needsReviewCount}問
-            最近の教科: ${subjectsStudied.ifEmpty { listOf("まだ記録なし") }.joinToString("、")}
-        """.trimIndent()
+        val prompt = "今日${todayMinutes}分、平均${weeklyAverageMinutes}分/日、目標${currentGoalMinutes}分、要復習${needsReviewCount}問、教科:${subjectsStudied.ifEmpty { listOf("なし") }.joinToString("、")}。明日のおすすめ勉強時間と今月の重点を簡潔に提案。"
         val jsonString = runWithFallback(primarySuggestionModel, fallbackSuggestionModel) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->

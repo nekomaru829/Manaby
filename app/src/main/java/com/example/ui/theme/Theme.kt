@@ -13,12 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.util.AppAccentColor
 
-private val ManabyLightColorScheme = lightColorScheme(
-    primary = CobaltPrimary,
+private fun buildLightScheme(accent: AppAccentColor) = lightColorScheme(
+    primary = accent.lightPrimary,
     onPrimary = Color.White,
-    primaryContainer = CobaltContainer,
-    onPrimaryContainer = OnCobaltContainer,
+    primaryContainer = accent.lightContainer,
+    onPrimaryContainer = accent.lightOnContainer,
     secondary = HintAmber,
     onSecondary = Color.White,
     secondaryContainer = HintAmberContainer,
@@ -41,11 +42,11 @@ private val ManabyLightColorScheme = lightColorScheme(
     outlineVariant = Color(0xFFE5EAF6)
 )
 
-private val ManabyDarkColorScheme = darkColorScheme(
-    primary = CobaltNightPrimary,
-    onPrimary = Color(0xFF0A1B4F),
-    primaryContainer = CobaltNightContainer,
-    onPrimaryContainer = Color(0xFFDCE6FF),
+private fun buildDarkScheme(accent: AppAccentColor) = darkColorScheme(
+    primary = accent.darkPrimary,
+    onPrimary = accent.darkOnPrimary,
+    primaryContainer = accent.darkContainer,
+    onPrimaryContainer = accent.darkOnContainer,
     secondary = AmberNightPrimary,
     onSecondary = Color(0xFF3E2400),
     secondaryContainer = AmberNightContainer,
@@ -76,9 +77,10 @@ val ManabyShapes = Shapes(
 @Composable
 fun ManabyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    accentColor: AppAccentColor = AppAccentColor.BLUE,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) ManabyDarkColorScheme else ManabyLightColorScheme
+    val colorScheme = if (darkTheme) buildDarkScheme(accentColor) else buildLightScheme(accentColor)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
