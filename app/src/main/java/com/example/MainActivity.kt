@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
@@ -57,14 +55,12 @@ import com.example.data.LocalManabyStore
 import com.example.data.ManabyAiRepository
 import com.example.firebase.configureAppCheck
 import com.example.ui.components.FloatingPillNavBar
-import com.example.ui.components.PostStudyComparisonDialog
 import com.example.ui.components.SimpleNavDestination
 import com.example.ui.screens.FocusTimerScreen
 import com.example.ui.screens.ManabyAiScreen
 import com.example.ui.screens.RecordsScreen
 import com.example.ui.screens.SettingsSheet
 import com.example.ui.screens.SubjectsSheet
-import com.example.ui.screens.TogetherScreen
 import com.example.ui.screens.TransferCodeScreen
 import com.example.ui.theme.ManabyTheme
 import com.example.util.AdMobManager
@@ -85,7 +81,6 @@ enum class ManabyTab(
 ) {
     TIMER(R.string.nav_timer, Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_timer"),
     AI(R.string.nav_ai, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai"),
-    TOGETHER(R.string.nav_together, Icons.Rounded.Groups, Icons.Outlined.Groups, "nav_together"),
     RECORDS(R.string.nav_records, Icons.Rounded.BarChart, Icons.Outlined.BarChart, "nav_records")
 }
 
@@ -161,16 +156,12 @@ private fun ManabyMainApp(
         state.sessions.filter { it.dateKey == todayKey }.sumOf { it.durationMinutes }.toLong()
     }
 
-    LaunchedEffect(
-        state.prepReminderEnabled,
-        state.prepReminderHour,
-        state.prepReminderMinute
-    ) {
+    LaunchedEffect(Unit) {
         PrepReminderScheduler.scheduleOrCancel(
             context = context,
-            enabled = state.prepReminderEnabled,
-            hour = state.prepReminderHour,
-            minute = state.prepReminderMinute
+            enabled = false,
+            hour = 0,
+            minute = 0
         )
     }
 
@@ -313,6 +304,7 @@ private fun ManabyMainApp(
             accentColor = accentColor,
             onChangeThemeMode = onChangeThemeMode,
             onChangeAccentColor = onChangeAccentColor,
+            onOpenSubjectSettings = openSubjectSettings,
             onOpenTransferCode = { showTransferCode = true },
             onDismiss = { showSettings = false }
         )
@@ -322,20 +314,6 @@ private fun ManabyMainApp(
         SubjectsSheet(
             viewModel = viewModel,
             onDismiss = { showSubjectsSheet = false }
-        )
-    }
-
-    val postStudyMinutes by viewModel.postStudyMinutes.collectAsStateWithLifecycle()
-    val finishedMins = postStudyMinutes
-    if (finishedMins != null) {
-        PostStudyComparisonDialog(
-            recordedMinutes = finishedMins,
-            myNickname = state.displayName,
-            myTodayMinutes = viewModel.todayMinutes(todayKey),
-            myWeeklyMinutes = viewModel.weeklyMinutes(todayKey),
-            friends = state.friends,
-            shareCode = viewModel.myFriendShareCode(),
-            onDismiss = { viewModel.dismissPostStudyComparison() }
         )
     }
 }
@@ -366,10 +344,6 @@ private fun ManabyBodyContent(
                 ManabyTab.AI -> ManabyAiScreen(
                     viewModel = viewModel,
                     reservedBottomPx = reservedBottomPx
-                )
-                ManabyTab.TOGETHER -> TogetherScreen(
-                    viewModel = viewModel,
-                    onOpenSettings = onOpenSettings
                 )
                 ManabyTab.RECORDS -> RecordsScreen(
                     viewModel = viewModel,

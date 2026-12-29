@@ -52,34 +52,11 @@ object PrepReminderScheduler {
 
 class PrepReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val store = LocalManabyStore(context)
-        val state = store.load()
-
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            PrepReminderScheduler.scheduleOrCancel(
-                context = context,
-                enabled = state.prepReminderEnabled,
-                hour = state.prepReminderHour,
-                minute = state.prepReminderMinute
-            )
-            return
-        }
-
-        if (intent.action == PrepReminderScheduler.ACTION_PREP_REMINDER && state.prepReminderEnabled) {
-            val uncheckedCount = state.tasks.count { !it.checked }
-            ManabyNotificationHelper.sendChecklistReminder(
-                context = context,
-                uncheckedCount = uncheckedCount,
-                soundEnabled = true,
-                vibrateEnabled = true
-            )
-            // Schedule next day's reminder
-            PrepReminderScheduler.scheduleOrCancel(
-                context = context,
-                enabled = true,
-                hour = state.prepReminderHour,
-                minute = state.prepReminderMinute
-            )
-        }
+        PrepReminderScheduler.scheduleOrCancel(
+            context = context,
+            enabled = false,
+            hour = 0,
+            minute = 0
+        )
     }
 }

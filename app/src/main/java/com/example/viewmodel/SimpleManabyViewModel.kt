@@ -131,7 +131,6 @@ class SimpleManabyViewModel(
         val mins = ((secs + 59L) / 60L).coerceAtLeast(1L).toInt()
         resetTimer()
         saveSession(_selectedSubject.value, mins, note)
-        _postStudyMinutes.value = mins
     }
 
     fun dismissPostStudyComparison() {
