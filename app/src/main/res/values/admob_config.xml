@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        現在は安全な「Google公式テスト用ID」が入っています。
+        Google Playへ一般公開する直前に、自分のAdMob管理画面で発行した本番IDに差し替えてください。
+        ※ 開発・テスト中に本番広告をタップするとアカウント停止の原因になるため、テスト時はこのまま使ってください。
+    -->
+    <!-- アプリID（真ん中が波線 ~ のID） -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- バナー広告ユニットID（真ん中がスラッシュ / のID） -->
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-3940256099942544/9214589741</string>
+</resources>

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.DayStudyBar
+import com.example.ui.components.AdMobBanner
 import com.example.viewmodel.SimpleManabyViewModel
 
 @Composable
@@ -306,6 +307,11 @@ fun RecordsScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                AdMobBanner(modifier = Modifier.fillMaxWidth())
             }
 
             item { Spacer(modifier = Modifier.height(104.dp)) }

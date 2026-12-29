@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.AdMobBanner
 import com.example.ui.components.FriendComparisonList
 import com.example.util.DateKeyUtil
 import com.example.viewmodel.SimpleManabyViewModel
@@ -288,6 +289,10 @@ fun TogetherScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+
+            item {
+                AdMobBanner(modifier = Modifier.fillMaxWidth())
             }
         }
     }

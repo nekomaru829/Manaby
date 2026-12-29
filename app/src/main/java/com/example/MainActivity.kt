@@ -67,6 +67,7 @@ import com.example.ui.screens.SubjectsSheet
 import com.example.ui.screens.TogetherScreen
 import com.example.ui.screens.TransferCodeScreen
 import com.example.ui.theme.ManabyTheme
+import com.example.util.AdMobManager
 import com.example.util.AppAccentColor
 import com.example.util.AppThemeMode
 import com.example.util.ManabyNotificationHelper
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
         // App Check is needed for Firebase AI Logic (no Google Sign-In required)
         configureAppCheck(this, intent)
         ManabyNotificationHelper.ensureChannel(this)
+        AdMobManager.initializeAsync(this)
 
         enableEdgeToEdge()
         setContent {

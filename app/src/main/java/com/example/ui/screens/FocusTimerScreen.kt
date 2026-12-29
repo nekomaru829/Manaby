@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CustomSubject
 import com.example.data.DailyQuotes
+import com.example.ui.components.AdMobBanner
 import com.example.ui.components.DailyGoalInputControl
 import com.example.ui.components.ManabyWordmark
 import com.example.viewmodel.SimpleManabyViewModel
@@ -457,6 +458,12 @@ fun FocusTimerScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            AdMobBanner(
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
