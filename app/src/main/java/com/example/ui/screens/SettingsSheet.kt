@@ -4,6 +4,15 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,14 +67,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +89,7 @@ import com.example.ui.components.SubjectManagerSection
 import com.example.ui.theme.AmazonOrange
 import com.example.ui.theme.AmazonSlate
 import com.example.ui.theme.DiscordBlurple
+import com.example.ui.theme.KakuGothicFontFamily
 import com.example.util.AppAccentColor
 import com.example.util.AppThemeMode
 import com.example.viewmodel.SimpleManabyViewModel
@@ -131,7 +146,28 @@ fun SettingsSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.90f)
         ) {
-            when (currentPage) {
+            AnimatedContent(
+                targetState = currentPage,
+                transitionSpec = {
+                    val isOpeningSubPage =
+                        initialState == SettingsPage.MAIN && targetState != SettingsPage.MAIN
+                    val enter = if (isOpeningSubPage) {
+                        fadeIn(animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
+                            slideInVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                            ) { fullHeight -> fullHeight / 28 }
+                    } else {
+                        fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing))
+                    }
+                    val exit = fadeOut(animationSpec = tween(durationMillis = 150))
+                    (enter togetherWith exit).using(
+                        SizeTransform(clip = false) { _, _ -> snap() }
+                    )
+                },
+                label = "settings_page_transition",
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+            when (page) {
                 SettingsPage.MAIN -> {
                     Column(
                         modifier = Modifier
@@ -407,64 +443,61 @@ fun SettingsSheet(
                                         contentColor = Color.White
                                     ),
                                     border = BorderStroke(1.dp, AmazonOrange.copy(alpha = 0.45f)),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 16.dp,
-                                        vertical = 6.dp
-                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(60.dp)
+                                        .height(52.dp)
                                         .testTag("amazon_wishlist_button")
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
                                     ) {
-                                        Text(
-                                            text = "amazon",
-                                            style = TextStyle(
-                                                fontFamily = FontFamily.SansSerif,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 15.sp,
-                                                lineHeight = 14.sp,
-                                                letterSpacing = (-0.6).sp,
-                                                color = Color.White,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                            )
-                                        )
                                         Image(
-                                            painter = painterResource(id = R.drawable.ic_amazon_smile),
+                                            painter = painterResource(id = R.drawable.img_amazon_logo_light),
                                             contentDescription = "Amazon",
+                                            contentScale = ContentScale.Fit,
                                             modifier = Modifier
-                                                .width(48.dp)
-                                                .height(10.dp)
-                                                .offset(y = (-2).dp)
+                                                .height(17.dp)
+                                                .offset(y = 1.5.dp)
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "ほしい物リスト",
+                                            text = buildAnnotatedString {
+                                                withStyle(
+                                                    SpanStyle(
+                                                        fontFamily = FontFamily.SansSerif,
+                                                        fontWeight = FontWeight.Normal,
+                                                        fontSize = 11.5.sp
+                                                    )
+                                                ) {
+                                                    append("ほしい物リスト")
+                                                }
+                                                withStyle(
+                                                    SpanStyle(
+                                                        fontFamily = KakuGothicFontFamily,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 12.sp
+                                                    )
+                                                ) {
+                                                    append("で開発者を応援する")
+                                                }
+                                            },
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             style = TextStyle(
-                                                fontFamily = FontFamily.SansSerif,
-                                                fontWeight = FontWeight.Normal,
-                                                fontSize = 9.sp,
-                                                lineHeight = 11.sp,
-                                                letterSpacing = 0.sp,
-                                                color = Color.White.copy(alpha = 0.9f),
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                                             )
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Text(
-                                        text = "開発者を応援する",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
                                 }
 
                                 Text(
@@ -508,6 +541,7 @@ fun SettingsSheet(
                         )
                     }
                 }
+            }
             }
         }
     }
