@@ -61,7 +61,6 @@ import com.example.ui.screens.ManabyAiScreen
 import com.example.ui.screens.RecordsScreen
 import com.example.ui.screens.SettingsSheet
 import com.example.ui.screens.SubjectsSheet
-import com.example.ui.screens.TransferCodeScreen
 import com.example.ui.theme.ManabyTheme
 import com.example.util.AdMobManager
 import com.example.util.AppAccentColor
@@ -147,7 +146,6 @@ private fun ManabyMainApp(
     var selectedTab by rememberSaveable { mutableStateOf(ManabyTab.TIMER) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSubjectsSheet by rememberSaveable { mutableStateOf(false) }
-    var showTransferCode by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -191,7 +189,7 @@ private fun ManabyMainApp(
         }
     }
 
-    if (!showTransferCode && selectedTab != ManabyTab.TIMER) {
+    if (selectedTab != ManabyTab.TIMER) {
         BackHandler { selectedTab = ManabyTab.TIMER }
     }
 
@@ -232,14 +230,11 @@ private fun ManabyMainApp(
                 ) {
                     NavigationRail {
                         ManabyTab.entries.forEach { tab ->
-                            val isSelected = !showTransferCode && tab == selectedTab
+                            val isSelected = tab == selectedTab
                             val label = stringResource(tab.labelRes)
                             NavigationRailItem(
                                 selected = isSelected,
-                                onClick = {
-                                    showTransferCode = false
-                                    selectedTab = tab
-                                },
+                                onClick = { selectedTab = tab },
                                 icon = {
                                     Icon(
                                         imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
@@ -253,13 +248,11 @@ private fun ManabyMainApp(
                     }
                     Box(modifier = Modifier.weight(1f)) {
                         ManabyBodyContent(
-                            showTransferCode = showTransferCode,
                             selectedTab = selectedTab,
                             viewModel = viewModel,
                             reservedBottomPx = navBarBottomPx,
                             onOpenSettings = openNormalSettings,
-                            onOpenSubjectSettings = openSubjectSettings,
-                            onCloseTransferCode = { showTransferCode = false }
+                            onOpenSubjectSettings = openSubjectSettings
                         )
                     }
                 }
@@ -269,14 +262,12 @@ private fun ManabyMainApp(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 contentWindowInsets = nonImeInsets,
                 bottomBar = {
-                    if (!showTransferCode) {
-                        FloatingPillNavBar(
-                            items = navDestinations,
-                            selectedIndex = selectedTab.ordinal,
-                            onSelect = { idx -> selectedTab = ManabyTab.entries[idx] },
-                            modifier = Modifier.onSizeChanged { bottomBarHeightPx = it.height }
-                        )
-                    }
+                    FloatingPillNavBar(
+                        items = navDestinations,
+                        selectedIndex = selectedTab.ordinal,
+                        onSelect = { idx -> selectedTab = ManabyTab.entries[idx] },
+                        modifier = Modifier.onSizeChanged { bottomBarHeightPx = it.height }
+                    )
                 }
             ) { innerPadding ->
                 Box(
@@ -285,13 +276,11 @@ private fun ManabyMainApp(
                         .padding(innerPadding)
                 ) {
                     ManabyBodyContent(
-                        showTransferCode = showTransferCode,
                         selectedTab = selectedTab,
                         viewModel = viewModel,
                         reservedBottomPx = if (bottomBarHeightPx > 0) bottomBarHeightPx else navBarBottomPx,
                         onOpenSettings = openNormalSettings,
-                        onOpenSubjectSettings = openSubjectSettings,
-                        onCloseTransferCode = { showTransferCode = false }
+                        onOpenSubjectSettings = openSubjectSettings
                     )
                 }
             }
@@ -305,8 +294,6 @@ private fun ManabyMainApp(
             accentColor = accentColor,
             onChangeThemeMode = onChangeThemeMode,
             onChangeAccentColor = onChangeAccentColor,
-            onOpenSubjectSettings = openSubjectSettings,
-            onOpenTransferCode = { showTransferCode = true },
             onDismiss = { showSettings = false }
         )
     }
@@ -321,36 +308,27 @@ private fun ManabyMainApp(
 
 @Composable
 private fun ManabyBodyContent(
-    showTransferCode: Boolean,
     selectedTab: ManabyTab,
     viewModel: SimpleManabyViewModel,
     reservedBottomPx: Int,
     onOpenSettings: () -> Unit,
-    onOpenSubjectSettings: () -> Unit,
-    onCloseTransferCode: () -> Unit
+    onOpenSubjectSettings: () -> Unit
 ) {
-    if (showTransferCode) {
-        TransferCodeScreen(
-            viewModel = viewModel,
-            onBack = onCloseTransferCode
-        )
-    } else {
-        Crossfade(targetState = selectedTab, label = "manaby_tab_fade") { tab ->
-            when (tab) {
-                ManabyTab.TIMER -> FocusTimerScreen(
-                    viewModel = viewModel,
-                    onOpenSettings = onOpenSettings,
-                    onOpenSubjectSettings = onOpenSubjectSettings
-                )
-                ManabyTab.AI -> ManabyAiScreen(
-                    viewModel = viewModel,
-                    reservedBottomPx = reservedBottomPx
-                )
-                ManabyTab.RECORDS -> RecordsScreen(
-                    viewModel = viewModel,
-                    onOpenSettings = onOpenSettings
-                )
-            }
+    Crossfade(targetState = selectedTab, label = "manaby_tab_fade") { tab ->
+        when (tab) {
+            ManabyTab.TIMER -> FocusTimerScreen(
+                viewModel = viewModel,
+                onOpenSettings = onOpenSettings,
+                onOpenSubjectSettings = onOpenSubjectSettings
+            )
+            ManabyTab.AI -> ManabyAiScreen(
+                viewModel = viewModel,
+                reservedBottomPx = reservedBottomPx
+            )
+            ManabyTab.RECORDS -> RecordsScreen(
+                viewModel = viewModel,
+                onOpenSettings = onOpenSettings
+            )
         }
     }
 }
