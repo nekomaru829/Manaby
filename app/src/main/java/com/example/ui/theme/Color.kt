@@ -43,5 +43,7 @@ val AmberNightContainer = Color(0xFF543300)
 val MintNightPrimary = Color(0xFF6EE7B7)
 val MintNightContainer = Color(0xFF0F4026)
 
-// Brand token for official community button
+// Brand tokens for official community & support buttons
 val DiscordBlurple = Color(0xFF5865F2)
+val AmazonSlate = Color(0xFF232F3E)
+val AmazonOrange = Color(0xFFFF9900)

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,12 +13,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,13 +61,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.DailyGoalInputControl
 import com.example.ui.components.SubjectManagerSection
+import com.example.ui.theme.AmazonOrange
+import com.example.ui.theme.AmazonSlate
 import com.example.ui.theme.DiscordBlurple
 import com.example.util.AppAccentColor
 import com.example.util.AppThemeMode
@@ -71,6 +81,7 @@ import com.example.viewmodel.SimpleManabyViewModel
 import com.example.widget.StudyStatsWidgetProvider
 
 private const val DISCORD_INVITE_URL = "https://discord.gg/HZvK9C4yd8"
+private const val AMAZON_WISHLIST_URL = "https://www.amazon.jp/hz/wishlist/ls/2JPVWJXM3ZUM8?ref_=wl_share"
 
 private enum class SettingsPage {
     MAIN,
@@ -370,6 +381,81 @@ fun SettingsSheet(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = "Manaby公式Discordサーバー",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(AMAZON_WISHLIST_URL))
+                                            context.startActivity(intent)
+                                        } catch (_: ActivityNotFoundException) {
+                                            viewModel.showToast("ブラウザまたはAmazonアプリが見つかりませんでした")
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AmazonSlate,
+                                        contentColor = Color.White
+                                    ),
+                                    border = BorderStroke(1.dp, AmazonOrange.copy(alpha = 0.45f)),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 16.dp,
+                                        vertical = 6.dp
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(60.dp)
+                                        .testTag("amazon_wishlist_button")
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = "amazon",
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.SansSerif,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp,
+                                                lineHeight = 14.sp,
+                                                letterSpacing = (-0.6).sp,
+                                                color = Color.White,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                            )
+                                        )
+                                        Image(
+                                            painter = painterResource(id = R.drawable.ic_amazon_smile),
+                                            contentDescription = "Amazon",
+                                            modifier = Modifier
+                                                .width(48.dp)
+                                                .height(10.dp)
+                                                .offset(y = (-2).dp)
+                                        )
+                                        Text(
+                                            text = "ほしい物リスト",
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.SansSerif,
+                                                fontWeight = FontWeight.Normal,
+                                                fontSize = 9.sp,
+                                                lineHeight = 11.sp,
+                                                letterSpacing = 0.sp,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                            )
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = "開発者を応援する",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
