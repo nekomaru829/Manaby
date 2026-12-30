@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     onChangeThemeMode = { newMode ->
                         themeMode = newMode
                         ThemePreferences.saveThemeMode(this@MainActivity, newMode)
+                        com.example.widget.StudyStatsWidgetProvider.refreshAllWidgets(this@MainActivity)
                     },
                     onChangeAccentColor = { newAccent ->
                         accentColor = newAccent

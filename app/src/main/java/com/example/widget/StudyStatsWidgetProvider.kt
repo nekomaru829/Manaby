@@ -93,11 +93,28 @@ class StudyStatsWidgetProvider : AppWidgetProvider() {
             return manager.requestPinAppWidget(provider, null, null)
         }
 
+        private fun isDarkWidget(context: Context): Boolean {
+            return when (com.example.util.ThemePreferences.loadThemeMode(context)) {
+                com.example.util.AppThemeMode.DARK -> true
+                com.example.util.AppThemeMode.LIGHT -> false
+                com.example.util.AppThemeMode.SYSTEM -> {
+                    val nightMask = context.resources.configuration.uiMode and
+                        android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                    nightMask == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                }
+            }
+        }
+
         private fun buildRemoteViews(
             context: Context,
             snapshot: StudyWidgetStore.Snapshot
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_study_stats)
+            val layoutId = if (isDarkWidget(context)) {
+                R.layout.widget_study_stats_dark
+            } else {
+                R.layout.widget_study_stats
+            }
+            val views = RemoteViews(context.packageName, layoutId)
             val progressPct = ((snapshot.todayMinutes.toFloat() / snapshot.goalMinutes.toFloat()) * 100f)
                 .toInt()
                 .coerceIn(0, 100)
