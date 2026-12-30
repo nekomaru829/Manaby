@@ -325,7 +325,7 @@ fun FocusTimerScreen(
 
             Spacer(modifier = Modifier.height(34.dp))
 
-            val trackColor = MaterialTheme.colorScheme.surfaceVariant
+            val trackColor = MaterialTheme.colorScheme.outline
 
             Box(
                 modifier = Modifier.size(276.dp),
