@@ -7,18 +7,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,28 +99,37 @@ fun SettingsSheet(
         mutableIntStateOf(state.dailyGoalMinutes.coerceIn(1, 600))
     }
 
+    // Keep independent scroll states per page so switching to a shorter page never clamps MAIN's scroll position.
+    val mainScrollState = rememberScrollState()
+    val subjectsScrollState = rememberScrollState()
+    val transferScrollState = rememberScrollState()
+    val accentRowScrollState = rememberScrollState()
+    val navigateBackToMain = remember { { currentPage = SettingsPage.MAIN } }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        BackHandler(enabled = currentPage != SettingsPage.MAIN) {
-            currentPage = SettingsPage.MAIN
-        }
+        BackHandler(enabled = currentPage != SettingsPage.MAIN, onBack = navigateBackToMain)
 
-        Column(
+        // Lock the sheet body height across all pages so ModalBottomSheet never recalculates
+        // anchors or jumps vertically when navigating between MAIN, SUBJECTS, and TRANSFER.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 36.dp)
+                .fillMaxHeight(0.90f)
         ) {
             when (currentPage) {
-                    SettingsPage.MAIN -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
+                SettingsPage.MAIN -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(mainScrollState)
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
                             Text(
                                 text = "設定",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -186,8 +196,13 @@ fun SettingsSheet(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    items(AppAccentColor.entries) { colorOption ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(accentRowScrollState),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AppAccentColor.entries.forEach { colorOption ->
                                         val active = colorOption == accentColor
                                         Box(
                                             modifier = Modifier
@@ -374,49 +389,79 @@ fun SettingsSheet(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                        }
                     }
+                }
 
-                    SettingsPage.SUBJECTS -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { currentPage = SettingsPage.MAIN },
-                                    modifier = Modifier.testTag("subjects_back_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "設定へ戻る"
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "教科・ワークの管理",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            SubjectManagerSection(
-                                subjects = state.subjects,
-                                onAddSubject = { name, colorHex -> viewModel.addSubject(name, colorHex) },
-                                onUpdateSubject = { id, name, colorHex -> viewModel.updateSubject(id, name, colorHex) },
-                                onDeleteSubject = { id -> viewModel.deleteSubject(id) }
-                            )
-                        }
+                SettingsPage.SUBJECTS -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(subjectsScrollState)
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 36.dp)
+                    ) {
+                        SubjectsPageContent(
+                            viewModel = viewModel,
+                            onBack = navigateBackToMain
+                        )
                     }
+                }
 
                 SettingsPage.TRANSFER -> {
-                    TransferCodeContent(
-                        viewModel = viewModel,
-                        onBack = { currentPage = SettingsPage.MAIN },
-                        cardColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(transferScrollState)
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 36.dp)
+                    ) {
+                        TransferCodeContent(
+                            viewModel = viewModel,
+                            onBack = navigateBackToMain,
+                            cardColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SubjectsPageContent(
+    viewModel: SimpleManabyViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("subjects_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "設定へ戻る"
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "教科・ワークの管理",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        SubjectManagerSection(
+            subjects = state.subjects,
+            onAddSubject = { name, colorHex -> viewModel.addSubject(name, colorHex) },
+            onUpdateSubject = { id, name, colorHex -> viewModel.updateSubject(id, name, colorHex) },
+            onDeleteSubject = { id -> viewModel.deleteSubject(id) }
+        )
     }
 }
