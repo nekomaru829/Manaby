@@ -108,24 +108,11 @@ fun AdMobBanner(
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isLoaded) {
-                Text(
-                    text = "広告",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-            }
-            AndroidView(
-                factory = { adView },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
-            )
-        }
+        AndroidView(
+            factory = { adView },
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+        )
     }
 }

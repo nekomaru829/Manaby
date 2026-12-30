@@ -49,14 +49,14 @@ object SubjectColorDefaults {
     const val BROWN = 0xFF8B5A2BL
 
     val palette: List<Long> = listOf(
-        0xFF2D5BE3L, // Blue
+        0xFFE11D48L, // Rose / Red
         ORANGE,      // Orange
-        GREEN,       // Green
-        BROWN,       // Brown
-        0xFF0D9488L, // Teal
-        0xFF7C3AEDL, // Purple
-        0xFFE11D48L, // Rose
         0xFFD97706L, // Amber
+        GREEN,       // Green
+        0xFF0D9488L, // Teal
+        0xFF2D5BE3L, // Blue
+        0xFF7C3AEDL, // Purple
+        BROWN,       // Brown
         0xFF64748BL  // Slate
     )
 

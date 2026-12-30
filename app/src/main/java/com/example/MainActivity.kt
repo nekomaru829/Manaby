@@ -252,7 +252,8 @@ private fun ManabyMainApp(
                             viewModel = viewModel,
                             reservedBottomPx = navBarBottomPx,
                             onOpenSettings = openNormalSettings,
-                            onOpenSubjectSettings = openSubjectSettings
+                            onOpenSubjectSettings = openSubjectSettings,
+                            onNavigateToTimer = { selectedTab = ManabyTab.TIMER }
                         )
                     }
                 }
@@ -280,7 +281,8 @@ private fun ManabyMainApp(
                         viewModel = viewModel,
                         reservedBottomPx = if (bottomBarHeightPx > 0) bottomBarHeightPx else navBarBottomPx,
                         onOpenSettings = openNormalSettings,
-                        onOpenSubjectSettings = openSubjectSettings
+                        onOpenSubjectSettings = openSubjectSettings,
+                        onNavigateToTimer = { selectedTab = ManabyTab.TIMER }
                     )
                 }
             }
@@ -312,7 +314,8 @@ private fun ManabyBodyContent(
     viewModel: SimpleManabyViewModel,
     reservedBottomPx: Int,
     onOpenSettings: () -> Unit,
-    onOpenSubjectSettings: () -> Unit
+    onOpenSubjectSettings: () -> Unit,
+    onNavigateToTimer: () -> Unit
 ) {
     Crossfade(targetState = selectedTab, label = "manaby_tab_fade") { tab ->
         when (tab) {
@@ -323,7 +326,8 @@ private fun ManabyBodyContent(
             )
             ManabyTab.AI -> ManabyAiScreen(
                 viewModel = viewModel,
-                reservedBottomPx = reservedBottomPx
+                reservedBottomPx = reservedBottomPx,
+                onNavigateToTimer = onNavigateToTimer
             )
             ManabyTab.RECORDS -> RecordsScreen(
                 viewModel = viewModel,

@@ -64,6 +64,9 @@ class SimpleManabyViewModel(
     private val _elapsedSeconds = MutableStateFlow(0L)
     val elapsedSeconds: StateFlow<Long> = _elapsedSeconds.asStateFlow()
 
+    private val _subjectSeconds = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val subjectSeconds: StateFlow<Map<String, Long>> = _subjectSeconds.asStateFlow()
+
     private var timerJob: Job? = null
 
     // Snackbar / Toast
@@ -113,7 +116,11 @@ class SimpleManabyViewModel(
             timerJob = viewModelScope.launch {
                 while (true) {
                     delay(1000L)
-                    _elapsedSeconds.value += 1L
+                    val active = _selectedSubject.value
+                    val updated = _subjectSeconds.value.toMutableMap()
+                    updated[active] = (updated[active] ?: 0L) + 1L
+                    _subjectSeconds.value = updated
+                    _elapsedSeconds.value = updated.values.sum()
                 }
             }
         }
@@ -124,13 +131,32 @@ class SimpleManabyViewModel(
         timerJob?.cancel()
         timerJob = null
         _elapsedSeconds.value = 0L
+        _subjectSeconds.value = emptyMap()
     }
 
     fun finishTimerAndSave(note: String = "") {
-        val secs = _elapsedSeconds.value
-        val mins = ((secs + 59L) / 60L).coerceAtLeast(1L).toInt()
+        val breakdown = _subjectSeconds.value.filterValues { it > 0L }
+        val fallbackSubject = _selectedSubject.value
+        val fallbackSecs = _elapsedSeconds.value
         resetTimer()
-        saveSession(_selectedSubject.value, mins, note)
+
+        if (breakdown.isEmpty()) {
+            val mins = ((fallbackSecs + 59L) / 60L).coerceAtLeast(1L).toInt()
+            saveSession(fallbackSubject, mins, note)
+            return
+        }
+
+        // Convert each subject's accumulated seconds to minutes (minimum 1 min if >= 1s)
+        var current = _state.value
+        val savedParts = mutableListOf<String>()
+        breakdown.entries.forEachIndexed { idx, (subject, secs) ->
+            val mins = ((secs + 59L) / 60L).coerceAtLeast(1L).toInt()
+            val entryNote = if (idx == 0) note else ""
+            current = store.recordSession(current, subject, mins, entryNote)
+            savedParts.add("${subject}${mins}分")
+        }
+        _state.value = current
+        _toastMessage.value = "${savedParts.joinToString("・")}を記録しました"
     }
 
     fun dismissPostStudyComparison() {

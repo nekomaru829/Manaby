@@ -104,7 +104,6 @@ fun FocusTimerScreen(
     val activeSubjectColor = activeSubjectObj?.let { Color(it.colorHex) } ?: MaterialTheme.colorScheme.primary
 
     val headerDate = remember(todayKey) { DailyQuotes.formatHeaderDate(todayKey) }
-    val dailyQuote = remember(todayKey) { DailyQuotes.quoteForDateKey(todayKey) }
 
     val liveMinutes = todayMinutes + (elapsedSeconds / 60L).toInt()
     val progressTarget = (liveMinutes.toFloat() / goalMinutes.toFloat()).coerceIn(0f, 1f)
@@ -143,41 +142,31 @@ fun FocusTimerScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-            // Header: "Manaby <date>" + daily quote subheading updating at 0:00
+            // Header: "Manaby <date>" aligned cleanly with streak pill and settings gear
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ManabyWordmark(
-                            modifier = Modifier
-                                .height(24.dp)
-                                .alignByBaseline()
-                                .testTag("header_manaby_logo")
-                        )
-                        Text(
-                            text = headerDate,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier
-                                .alignByBaseline()
-                                .testTag("header_today_date")
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = dailyQuote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    ManabyWordmark(
                         modifier = Modifier
-                            .padding(end = 8.dp)
-                            .testTag("daily_quote_text")
+                            .height(24.dp)
+                            .alignByBaseline()
+                            .testTag("header_manaby_logo")
+                    )
+                    Text(
+                        text = headerDate,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .alignByBaseline()
+                            .testTag("header_today_date")
                     )
                 }
 
@@ -351,7 +340,7 @@ fun FocusTimerScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (isRunning) "$selectedSubject を集中中" else selectedSubject,
+                        text = if (isRunning) "$selectedSubject を集中" else selectedSubject,
                         style = MaterialTheme.typography.labelLarge,
                         color = activeSubjectColor
                     )
