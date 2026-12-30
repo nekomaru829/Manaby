@@ -44,12 +44,17 @@ data class SavedFriend(
 )
 
 object SubjectColorDefaults {
+    const val ORANGE = 0xFFEA580CL
+    const val GREEN = 0xFF16A34AL
+    const val BROWN = 0xFF8B5A2BL
+
     val palette: List<Long> = listOf(
         0xFF2D5BE3L, // Blue
+        ORANGE,      // Orange
+        GREEN,       // Green
+        BROWN,       // Brown
         0xFF0D9488L, // Teal
-        0xFF16A34AL, // Green
         0xFF7C3AEDL, // Purple
-        0xFFEA580CL, // Orange
         0xFFE11D48L, // Rose
         0xFFD97706L, // Amber
         0xFF64748BL  // Slate
@@ -57,10 +62,10 @@ object SubjectColorDefaults {
 
     val defaultSubjects: List<CustomSubject> = listOf(
         CustomSubject(id = "sub_math", name = "数学", colorHex = 0xFF2D5BE3L),
-        CustomSubject(id = "sub_english", name = "英語", colorHex = 0xFF0D9488L),
+        CustomSubject(id = "sub_english", name = "英語", colorHex = ORANGE),
         CustomSubject(id = "sub_japanese", name = "国語", colorHex = 0xFFE11D48L),
-        CustomSubject(id = "sub_science", name = "理科", colorHex = 0xFF7C3AEDL),
-        CustomSubject(id = "sub_social", name = "社会", colorHex = 0xFFD97706L),
+        CustomSubject(id = "sub_science", name = "理科", colorHex = GREEN),
+        CustomSubject(id = "sub_social", name = "社会", colorHex = BROWN),
         CustomSubject(id = "sub_other", name = "その他", colorHex = 0xFF64748BL)
     )
 }
@@ -93,18 +98,38 @@ class LocalManabyStore(context: Context) {
 
     fun load(): ManabyLocalState {
         val raw = prefs.getString(KEY_STATE, null)
-        val loaded = if (raw == null) {
+        var loaded = if (raw == null) {
             ManabyLocalState()
         } else {
             runCatching { decodeJson(raw) }.getOrDefault(ManabyLocalState())
         }
-        return if (loaded.myFriendCode.isBlank()) {
-            val withCode = loaded.copy(myFriendCode = generateShortCode())
-            save(withCode)
-            withCode
-        } else {
-            loaded
+        var dirty = false
+        if (loaded.myFriendCode.isBlank()) {
+            loaded = loaded.copy(myFriendCode = generateShortCode())
+            dirty = true
         }
+        if (!prefs.getBoolean(KEY_SUBJECT_COLORS_V2, false)) {
+            val migrated = loaded.subjects.map { subject ->
+                when {
+                    subject.id == "sub_english" && subject.colorHex == 0xFF0D9488L ->
+                        subject.copy(colorHex = SubjectColorDefaults.ORANGE)
+                    subject.id == "sub_science" && subject.colorHex == 0xFF7C3AEDL ->
+                        subject.copy(colorHex = SubjectColorDefaults.GREEN)
+                    subject.id == "sub_social" && subject.colorHex == 0xFFD97706L ->
+                        subject.copy(colorHex = SubjectColorDefaults.BROWN)
+                    else -> subject
+                }
+            }
+            if (migrated != loaded.subjects) {
+                loaded = loaded.copy(subjects = migrated)
+                dirty = true
+            }
+            prefs.edit().putBoolean(KEY_SUBJECT_COLORS_V2, true).apply()
+        }
+        if (dirty) {
+            save(loaded)
+        }
+        return loaded
     }
 
     fun save(state: ManabyLocalState) {
@@ -399,6 +424,7 @@ class LocalManabyStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "manaby_local_data_v2"
         private const val KEY_STATE = "state_json"
+        private const val KEY_SUBJECT_COLORS_V2 = "subject_colors_v2_applied"
         private const val CODE_PREFIX = "MANABY1:"
         private const val FRIEND_CODE_PREFIX = "MBF1:"
         private const val MAX_IMPORT_BYTES = 256 * 1024

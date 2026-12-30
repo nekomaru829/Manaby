@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,8 +114,7 @@ fun SettingsSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 36.dp)
         ) {
-            Crossfade(targetState = currentPage, label = "settings_page_fade") { page ->
-                when (page) {
+            when (currentPage) {
                     SettingsPage.MAIN -> {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -411,13 +409,12 @@ fun SettingsSheet(
                         }
                     }
 
-                    SettingsPage.TRANSFER -> {
-                        TransferCodeContent(
-                            viewModel = viewModel,
-                            onBack = { currentPage = SettingsPage.MAIN },
-                            cardColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    }
+                SettingsPage.TRANSFER -> {
+                    TransferCodeContent(
+                        viewModel = viewModel,
+                        onBack = { currentPage = SettingsPage.MAIN },
+                        cardColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 }
             }
         }
